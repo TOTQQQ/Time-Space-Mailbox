@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">时空信箱</string>
+    <string name="home">胶囊舱</string>
+    <string name="timeline">成长时光轴</string>
+    <string name="profile">我的</string>
+    <string name="demo_banner">演示模式运行中</string>
+    <string name="login_expired">会话已过期，请重新登录</string>
+</resources>

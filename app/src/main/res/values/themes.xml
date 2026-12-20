@@ -1,0 +1,17 @@
+<resources>
+    <style name="Theme.Mailbox" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/gold</item>
+        <item name="colorOnPrimary">@color/night</item>
+        <item name="colorSecondary">@color/aqua</item>
+        <item name="colorTertiary">@color/purple</item>
+        <item name="colorError">@color/danger</item>
+        <item name="colorSurface">@color/card</item>
+        <item name="colorOnSurface">@color/primary_text</item>
+        <item name="colorOnSurfaceVariant">@color/secondary_text</item>
+        <item name="colorSecondaryContainer">@color/stroke</item>
+        <item name="colorOnSecondaryContainer">@color/gold</item>
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/card</item>
+    </style>
+</resources>

@@ -1,0 +1,40 @@
+package com.timespace.mailbox;
+
+import android.os.Bundle;
+import android.view.View;
+import android.content.SharedPreferences;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
+import com.timespace.mailbox.databinding.ActivityMainBinding;
+
+public final class MainActivity extends AppCompatActivity {
+    private ActivityMainBinding binding;
+    private SessionManager session;
+    private final SharedPreferences.OnSharedPreferenceChangeListener listener = (prefs, key) -> updateBanner();
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        session = SessionManager.get(this);
+        binding = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+        binding.navigation.setOnItemSelectedListener(item -> {
+            int id = item.getItemId();
+            Fragment page = id == R.id.profile ? new ProfileFragment()
+                    : id == R.id.timeline ? new TimelineFragment() : new HomeFragment();
+            getSupportFragmentManager().beginTransaction().replace(R.id.content, page).commit();
+            return true;
+        });
+        if (state == null) binding.navigation.setSelectedItemId(R.id.home);
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        session.prefs.registerOnSharedPreferenceChangeListener(listener);
+        updateBanner();
+    }
+    @Override protected void onStop() {
+        session.prefs.unregisterOnSharedPreferenceChangeListener(listener);
+        super.onStop();
+    }
+    private void updateBanner() {
+        binding.demoBanner.setVisibility(session.isDemoAccount() ? View.VISIBLE : View.GONE);
+    }
+}

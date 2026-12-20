@@ -1,0 +1,3 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/night_sky" android:padding="24dp">
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/frosted_card" android:padding="24dp" android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall" android:textColor="@color/primary_text"/>
+</FrameLayout>
