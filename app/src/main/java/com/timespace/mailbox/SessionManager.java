@@ -16,7 +16,8 @@ public final class SessionManager {
         if (instance == null) instance = new SessionManager(context);
         return instance;
     }
-    public String serverUrl() { return prefs.getString("serverUrl", "http://10.0.2.2:8080/"); }
+    static final String EMULATOR_SERVER = "http://10.0.2.2:8080/";
+    public String serverUrl() { return prefs.getString("serverUrl", EMULATOR_SERVER); }
     public String token() { return prefs.getString("token", ""); }
     public long userId() { return prefs.getLong("userId", 0); }
     public String username() { return prefs.getString("username", ""); }

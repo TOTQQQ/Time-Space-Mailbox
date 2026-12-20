@@ -6,6 +6,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
 import androidx.fragment.app.Fragment;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -17,6 +19,11 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
     private FragmentHomeBinding binding;
     private HomeViewModel model;
     private CapsuleAdapter adapter;
+    private final ActivityResultLauncher<Intent> compose = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == android.app.Activity.RESULT_OK && model != null)
+                    model.refresh(model.filter);
+            });
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             adapter.tick();
@@ -49,10 +56,15 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
         });
         binding.exitPreview.setOnClickListener(v -> {
             model.exitPreview();
-            binding.filters.check(R.id.filter_all);
         });
         binding.readyBanner.setOnClickListener(v -> binding.filters.check(R.id.filter_ready));
-        binding.write.setOnClickListener(v -> launch("WriteCapsuleActivity", null));
+        binding.write.setOnClickListener(v -> {
+            Intent intent = new Intent(requireContext(), ComposeActivity.class);
+            HomeViewModel.Fix fix = model.latestFix();
+            if (fix != null) intent.putExtra("currentLat", fix.lat).putExtra("currentLng", fix.lng)
+                    .putExtra("accuracy", fix.accuracy).putExtra("locationTime", fix.time);
+            compose.launch(intent);
+        });
         model.state.observe(getViewLifecycleOwner(), this::render);
         model.busy.observe(getViewLifecycleOwner(), busy -> adapter.setBusy(busy));
         model.action.observe(getViewLifecycleOwner(), action -> {
@@ -66,6 +78,8 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
 
     private void render(UiState<HomeViewModel.HomeData> state) {
         binding.exitPreview.setVisibility(model.isPreview() ? View.VISIBLE : View.GONE);
+        binding.exitPreview.setText(model.isAutomaticPreview()
+                ? "本机后端不可达 · 正在预览 · 重连" : "本地预览 · 返回联调");
         binding.preview.setVisibility(View.GONE);
         binding.refresh.setRefreshing(state.status == UiState.Status.LOADING);
         binding.empty.setVisibility(View.GONE);

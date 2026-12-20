@@ -23,7 +23,12 @@ public final class MainActivity extends AppCompatActivity {
             getSupportFragmentManager().beginTransaction().replace(R.id.content, page).commit();
             return true;
         });
-        if (state == null) binding.navigation.setSelectedItemId(R.id.home);
+        if (state == null) binding.navigation.setSelectedItemId(
+                getIntent().getBooleanExtra("openProfile", false) ? R.id.profile : R.id.home);
+    }
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getBooleanExtra("openProfile", false)) binding.navigation.setSelectedItemId(R.id.profile);
     }
     @Override protected void onStart() {
         super.onStart();
