@@ -19,6 +19,10 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
     private FragmentHomeBinding binding;
     private HomeViewModel model;
     private CapsuleAdapter adapter;
+    private final ActivityResultLauncher<Intent> detail = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (model != null) model.refresh(model.filter);
+            });
     private final ActivityResultLauncher<Intent> compose = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == android.app.Activity.RESULT_OK && model != null)
@@ -117,7 +121,7 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
             message("预览胶囊仅供查看样式");
             return;
         }
-        if (capsule.status == 1) launch("CapsuleDetailActivity", capsule.id);
+        if (capsule.status == 1) openDetail(capsule.id, false);
         else model.mutate(capsule.id, true);
     }
 
@@ -141,7 +145,7 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
             return;
         }
         if (response.isSuccess()) {
-            if (action.unlock) launch("CapsuleDetailActivity", action.id);
+            if (action.unlock) openDetail(action.id, true);
             return;
         }
         if (!action.unlock && response.code == 4040) return;
@@ -198,13 +202,14 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
                 ? "\n" + label + data.get(key).getAsString() + " 米" : "";
     }
 
-    private void launch(String activity, Long id) {
-        Intent intent = new Intent().setClassName(requireContext(), HomeFragment.class.getPackage().getName() + "." + activity);
-        if (id != null) intent.putExtra("capsuleId", id.longValue());
+    private void openDetail(long id, boolean justUnlocked) {
+        Intent intent = new Intent().setClassName(requireContext(), requireContext().getPackageName() + ".CapsuleDetailActivity")
+                .putExtra("capsuleId", id);
+        if (justUnlocked) intent.putExtra("justUnlocked", true);
         try {
-            startActivity(intent);
+            detail.launch(intent);
         } catch (ActivityNotFoundException ignored) {
-            message(id == null ? "写信页面待接入" : "胶囊详情页面待接入");
+            message("胶囊详情页面待接入");
         }
     }
 

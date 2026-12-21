@@ -49,6 +49,7 @@ public final class HomeViewModel extends AndroidViewModel {
     private final CapsuleApi api;
     private final SessionManager session;
     private Call<ApiResponse<CapsuleApi.Page>> listing;
+    private Call<ApiResponse<CapsuleApi.Page>> statistics;
     private Call<ApiResponse<JsonObject>> mutation;
     CapsuleApi.Filter filter = CapsuleApi.Filter.ALL;
     private Fix fix;
@@ -118,7 +119,7 @@ public final class HomeViewModel extends AndroidViewModel {
 
     void refresh(CapsuleApi.Filter next) {
         filter = next;
-        if (listing != null) listing.cancel();
+        cancelReadRequests();
         if (isPreview()) {
             List<CapsuleApi.Summary> visible = new ArrayList<>();
             for (CapsuleApi.Summary capsule : preview) {
@@ -138,15 +139,20 @@ public final class HomeViewModel extends AndroidViewModel {
     }
 
     private void loadPage(CapsuleApi.Filter selected, Fix location, int number, List<CapsuleApi.Summary> records) {
-        requestPage(selected, location, number, 20, page -> {
+        requestPage(selected, location, number, 20, false, page -> {
             if (page.records != null) records.addAll(page.records);
             if (page.records != null && !page.records.isEmpty() && records.size() < page.total) {
                 loadPage(selected, location, number + 1, records);
                 return;
             }
-            requestPage(CapsuleApi.Filter.ALL, location, 1, 1, all ->
-                requestPage(CapsuleApi.Filter.UNLOCKED, location, 1, 1, unlocked ->
-                    requestPage(CapsuleApi.Filter.READY, location, 1, 1, ready ->
+            if (page.sealedCount != null && page.unlockedCount != null && page.readyCount != null) {
+                state.setValue(UiState.success(new HomeData(records, page.sealedCount,
+                        page.unlockedCount, page.readyCount, location != null)));
+                return;
+            }
+            requestPage(CapsuleApi.Filter.ALL, location, 1, 1, true, all ->
+                requestPage(CapsuleApi.Filter.UNLOCKED, location, 1, 1, true, unlocked ->
+                    requestPage(CapsuleApi.Filter.READY, location, 1, 1, true, ready ->
                         state.setValue(UiState.success(new HomeData(records,
                                 Math.max(0, all.total - unlocked.total), unlocked.total,
                                 ready.total, location != null))))));
@@ -155,15 +161,19 @@ public final class HomeViewModel extends AndroidViewModel {
 
     private interface PageResult { void accept(CapsuleApi.Page page); }
 
-    private void requestPage(CapsuleApi.Filter selected, Fix fix, int page, int size, PageResult result) {
-        listing = api.list(selected, fix == null ? null : fix.lat, fix == null ? null : fix.lng,
+    private void requestPage(CapsuleApi.Filter selected, Fix fix, int page, int size,
+                             boolean forStatistics, PageResult result) {
+        Call<ApiResponse<CapsuleApi.Page>> request = api.list(
+                selected, fix == null ? null : fix.lat, fix == null ? null : fix.lng,
                 fix == null ? null : fix.accuracy, fix == null ? null : fix.time,
                 fix == null ? null : "GCJ02", page, size);
         String server = session.serverUrl();
-        listing.enqueue(new Callback<>() {
+        if (forStatistics) statistics = request;
+        else listing = request;
+        request.enqueue(new Callback<>() {
             @Override public void onResponse(Call<ApiResponse<CapsuleApi.Page>> call,
                                              Response<ApiResponse<CapsuleApi.Page>> response) {
-                if (call != listing || call.isCanceled()) return;
+                if (!takeCurrentRequest(call, forStatistics)) return;
                 ApiResponse<CapsuleApi.Page> value = response.body();
                 if (value != null && value.isSuccess() && value.data != null) result.accept(value.data);
                 else if (response.code() == 401 || (value != null && value.code == 4010)) {
@@ -175,7 +185,7 @@ public final class HomeViewModel extends AndroidViewModel {
             }
 
             @Override public void onFailure(Call<ApiResponse<CapsuleApi.Page>> call, Throwable failure) {
-                if (call != listing || call.isCanceled()) return;
+                if (!takeCurrentRequest(call, forStatistics)) return;
                 boolean unreachable = failure instanceof java.net.ConnectException
                         || failure instanceof java.net.SocketTimeoutException
                         || failure instanceof java.net.NoRouteToHostException;
@@ -189,6 +199,20 @@ public final class HomeViewModel extends AndroidViewModel {
                 }
             }
         });
+    }
+
+    private boolean takeCurrentRequest(Call<ApiResponse<CapsuleApi.Page>> call, boolean forStatistics) {
+        if (call.isCanceled() || call != (forStatistics ? statistics : listing)) return false;
+        if (forStatistics) statistics = null;
+        else listing = null;
+        return true;
+    }
+
+    private void cancelReadRequests() {
+        if (listing != null) listing.cancel();
+        if (statistics != null) statistics.cancel();
+        listing = null;
+        statistics = null;
     }
 
     void mutate(long id, boolean unlock) {
@@ -229,7 +253,7 @@ public final class HomeViewModel extends AndroidViewModel {
     }
 
     @Override protected void onCleared() {
-        if (listing != null) listing.cancel();
+        cancelReadRequests();
         if (mutation != null) mutation.cancel();
     }
 }

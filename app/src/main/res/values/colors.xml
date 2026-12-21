@@ -2,6 +2,8 @@
     <color name="night">#0B1021</color>
     <color name="dusk">#161B33</color>
     <color name="card">#1E2542</color>
+    <color name="capsule_aurora">#172D38</color>
+    <color name="capsule_warm">#332B35</color>
     <color name="stroke">#2E3861</color>
     <color name="gold">#F6C85F</color>
     <color name="purple">#7C6CF0</color>

@@ -11,6 +11,10 @@ interface CapsuleApi {
     class Summary {
         long id;
         String title;
+        String moodTag;
+        int themeStyle;
+        String createdAt;
+        int replyCount;
         int status;
         boolean canOpen;
         int unlockType;
@@ -21,6 +25,9 @@ interface CapsuleApi {
 
     class Page {
         long total;
+        Long sealedCount;
+        Long readyCount;
+        Long unlockedCount;
         List<Summary> records;
     }
 

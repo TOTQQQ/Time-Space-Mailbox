@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.graphics.drawable.GradientDrawable;
 import androidx.recyclerview.widget.RecyclerView;
 import com.timespace.mailbox.databinding.ItemCapsuleBinding;
 import java.time.LocalDateTime;
@@ -52,6 +53,7 @@ final class CapsuleAdapter extends RecyclerView.Adapter<CapsuleAdapter.Holder> {
         CapsuleApi.Summary capsule = capsules.get(position);
         ItemCapsuleBinding view = holder.view;
         view.title.setText(capsule.title);
+        bindMetadata(view, capsule);
         boolean sealed = capsule.status == 0;
         view.status.setText(capsule.ready() ? "待开启" : sealed ? "封印中" : "已开启");
         view.status.setTextColor(holder.itemView.getContext().getColor(capsule.ready() ? R.color.aqua
@@ -65,6 +67,28 @@ final class CapsuleAdapter extends RecyclerView.Adapter<CapsuleAdapter.Holder> {
         });
         bindConditions(view, capsule);
         bindBusy(view);
+    }
+
+    private void bindMetadata(ItemCapsuleBinding view, CapsuleApi.Summary capsule) {
+        var context = view.getRoot().getContext();
+        int surface = capsule.themeStyle == 2 ? R.color.capsule_aurora
+                : capsule.themeStyle == 3 ? R.color.capsule_warm : R.color.card;
+        int accent = capsule.themeStyle == 2 ? R.color.aqua
+                : capsule.themeStyle == 3 ? R.color.gold : R.color.secondary_text;
+        view.getRoot().setCardBackgroundColor(context.getColor(surface));
+        GradientDrawable pill = new GradientDrawable();
+        pill.setShape(GradientDrawable.RECTANGLE);
+        pill.setCornerRadius(100 * context.getResources().getDisplayMetrics().density);
+        pill.setColor(context.getColor(R.color.night));
+        view.moodTag.setBackground(pill);
+        view.moodTag.setTextColor(context.getColor(accent));
+        show(view.moodTag, present(capsule.moodTag) ? capsule.moodTag : null);
+        show(view.createdAt, present(capsule.createdAt) ? "封存于 " + capsule.createdAt : null);
+        show(view.replyCount, capsule.status == 1 ? "已回信 " + capsule.replyCount + " 条" : null);
+    }
+
+    private static boolean present(String value) {
+        return value != null && !value.trim().isEmpty();
     }
 
     @Override public void onBindViewHolder(Holder holder, int position, List<Object> payloads) {
