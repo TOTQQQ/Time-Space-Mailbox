@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="16dp" android:layout_marginBottom="10dp"
+    android:background="@drawable/frosted_card">
+    <TextView android:id="@+id/content" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="15sp" android:textColor="@color/primary_text" android:lineSpacingExtra="6dp"/>
+    <TextView android:id="@+id/meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textSize="12sp" android:textColor="@color/muted"/>
+    <ImageView android:id="@+id/image" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:maxHeight="180dp" android:adjustViewBounds="true"
+        android:scaleType="fitCenter" android:contentDescription="回信对比照" android:visibility="gone"/>
+</LinearLayout>

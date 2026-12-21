@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:paddingBottom="8dp">
+
+    <LinearLayout android:layout_width="28dp" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_horizontal">
+        <View android:layout_width="10dp" android:layout_height="10dp" android:background="@drawable/bg_seal"/>
+        <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1"
+            android:background="@color/stroke"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/card" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:layout_marginStart="8dp" android:orientation="vertical"
+        android:padding="14dp" android:background="@drawable/frosted_card" android:clickable="true"
+        android:focusable="true">
+        <TextView android:id="@+id/type" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textColor="@color/aqua"/>
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:textSize="15sp" android:textColor="@color/primary_text"/>
+        <TextView android:id="@+id/snippet" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/secondary_text"
+            android:maxLines="2" android:ellipsize="end" android:visibility="gone"/>
+        <TextView android:id="@+id/time" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:textSize="12sp" android:textColor="@color/muted"/>
+    </LinearLayout>
+</LinearLayout>

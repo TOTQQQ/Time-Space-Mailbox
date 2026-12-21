@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/night_sky">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingTop="16dp"
+        android:paddingBottom="8dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="成长时光轴" android:textSize="20sp" android:textColor="@color/primary_text"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:text="只有已经开启的胶囊，才会留下时间的痕迹"
+            android:textSize="13sp" android:textColor="@color/muted"/>
+    </LinearLayout>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/refresh"
+            android:layout_width="match_parent" android:layout_height="match_parent">
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/timeline"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:clipToPadding="false" android:paddingHorizontal="16dp" android:paddingTop="8dp"
+                android:paddingBottom="24dp"/>
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+        <LinearLayout android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:orientation="vertical" android:gravity="center"
+            android:layout_marginHorizontal="24dp" android:padding="24dp" android:background="@drawable/frosted_card"
+            android:visibility="gone">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="☆" android:textSize="44sp" android:textColor="@color/gold"/>
+            <TextView android:id="@+id/empty_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:gravity="center" android:textSize="15sp"
+                android:textColor="@color/secondary_text"
+                android:text="时光轴还是空的。开启一枚胶囊后，这里会记录你的成长。"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/retry"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:minHeight="48dp" android:text="重试" android:visibility="gone"/>
+        </LinearLayout>
+
+        <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:visibility="gone"/>
+    </FrameLayout>
+</LinearLayout>

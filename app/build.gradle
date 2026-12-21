@@ -32,5 +32,7 @@ dependencies {
     implementation 'androidx.room:room-runtime:2.6.1'
     annotationProcessor 'androidx.room:room-compiler:2.6.1'
     implementation 'androidx.work:work-runtime:2.9.1'
+    // 成员 B：拆封动画 Lottie。
+    implementation 'com.airbnb.android:lottie:6.6.0'
     // 高德地图与定位 SDK 由成员 C 联调时确定版本。
 }
