@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/night_sky">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:padding="12dp" android:gravity="center_vertical">
+        <com.google.android.material.button.MaterialButton android:id="@+id/back"
+            style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:text="返回"/>
+        <TextView android:id="@+id/status_badge" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="end" android:textSize="13sp" android:textColor="@color/gold"/>
+    </LinearLayout>
+
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:fillViewport="true">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="24dp">
+
+                <LinearLayout android:id="@+id/loading" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:gravity="center" android:padding="48dp">
+                    <ProgressBar android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp" android:text="正在读取时空胶囊…" android:textColor="@color/secondary_text"/>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/error" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:gravity="center" android:padding="48dp"
+                    android:background="@drawable/frosted_card" android:visibility="gone">
+                    <TextView android:id="@+id/error_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:textColor="@color/primary_text" android:textSize="15sp"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/retry"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp" android:minHeight="48dp" android:text="重试"/>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/sealed_panel" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="24dp" android:background="@drawable/frosted_card"
+                    android:visibility="gone">
+                    <TextView android:id="@+id/sealed_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:textSize="22sp" android:textColor="@color/primary_text"/>
+                    <TextView android:id="@+id/sealed_mood" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp" android:textSize="13sp" android:textColor="@color/aqua"/>
+                    <TextView android:id="@+id/sealed_conditions" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="20dp" android:textSize="15sp" android:textColor="@color/secondary_text"
+                        android:lineSpacingExtra="6dp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp" android:gravity="center" android:textSize="14sp"
+                        android:textColor="@color/muted" android:text="条件满足前，正文与附件始终封印"/>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/opened_panel" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:visibility="gone">
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:padding="20dp" android:background="@drawable/frosted_card">
+                        <TextView android:id="@+id/detail_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:textSize="22sp" android:textColor="@color/primary_text"/>
+                        <TextView android:id="@+id/detail_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp" android:textSize="13sp" android:textColor="@color/muted"
+                            android:lineSpacingExtra="4dp"/>
+                        <TextView android:id="@+id/detail_content" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="20dp" android:textSize="16sp" android:textColor="@color/primary_text"
+                            android:lineSpacingExtra="8dp"/>
+                        <ImageView android:id="@+id/detail_image" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp" android:maxHeight="260dp" android:adjustViewBounds="true"
+                            android:scaleType="fitCenter" android:contentDescription="信件配图" android:visibility="gone"/>
+                    </LinearLayout>
+
+                    <TextView android:id="@+id/reply_heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp" android:layout_marginBottom="8dp" android:textSize="16sp"
+                        android:textColor="@color/gold" android:text="时光对话 · 写给过去的自己"/>
+
+                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/replies"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:nestedScrollingEnabled="false"/>
+
+                    <TextView android:id="@+id/reply_empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:padding="20dp" android:gravity="center" android:textSize="14sp"
+                        android:textColor="@color/muted" android:text="还没有回信，写下第一句想对过去说的话吧"/>
+
+                    <LinearLayout android:id="@+id/reply_box" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp" android:orientation="vertical" android:padding="16dp"
+                        android:background="@drawable/frosted_card">
+                        <com.google.android.material.textfield.TextInputLayout android:id="@+id/reply_field"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:hint="回信内容（1~1000 字）" app:counterEnabled="true" app:counterMaxLength="1000">
+                            <com.google.android.material.textfield.TextInputEditText android:id="@+id/reply_input"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:inputType="textMultiLine" android:minLines="3" android:maxLines="8"/>
+                        </com.google.android.material.textfield.TextInputLayout>
+                        <ImageView android:id="@+id/compare_image" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:maxHeight="180dp" android:adjustViewBounds="true"
+                            android:scaleType="fitCenter" android:contentDescription="现在对比照" android:visibility="gone"/>
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp" android:orientation="horizontal">
+                            <com.google.android.material.button.MaterialButton android:id="@+id/pick_compare"
+                                style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp"
+                                android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp"
+                                android:text="加对比照"/>
+                            <com.google.android.material.button.MaterialButton android:id="@+id/remove_compare"
+                                style="@style/Widget.Material3.Button.TextButton" android:layout_width="0dp"
+                                android:layout_height="wrap_content" android:layout_weight="1" android:minHeight="48dp"
+                                android:text="移除" android:visibility="gone"/>
+                            <com.google.android.material.button.MaterialButton android:id="@+id/send_reply"
+                                android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                                android:minHeight="48dp" android:text="发送回信"/>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton android:id="@+id/next_stage"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp" android:minHeight="48dp"
+                        android:text="写给下一阶段的自己"/>
+
+                    <com.google.android.material.button.MaterialButton android:id="@+id/destroy"
+                        style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="8dp" android:minHeight="48dp"
+                        android:textColor="@color/danger" android:text="销毁这枚胶囊"/>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <FrameLayout android:id="@+id/unwrap_overlay" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="@color/night" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:orientation="vertical" android:gravity="center">
+                <FrameLayout android:layout_width="300dp" android:layout_height="300dp">
+                    <com.airbnb.lottie.LottieAnimationView android:id="@+id/unwrap_lottie"
+                        android:layout_width="match_parent" android:layout_height="match_parent"
+                        app:lottie_fileName="unwrap_envelope.json" app:lottie_autoPlay="false"
+                        app:lottie_loop="false"/>
+                    <View android:id="@+id/seal" android:layout_width="96dp" android:layout_height="96dp"
+                        android:layout_gravity="center" android:background="@drawable/bg_seal" android:visibility="gone"/>
+                </FrameLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:textSize="18sp" android:textColor="@color/gold"
+                    android:text="正在拆封来自过去的信…"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" android:textSize="13sp" android:textColor="@color/muted"
+                    android:text="这一刻，只属于你和过去的自己"/>
+            </LinearLayout>
+        </FrameLayout>
+
+        <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="center" android:visibility="gone"/>
+    </FrameLayout>
+</LinearLayout>

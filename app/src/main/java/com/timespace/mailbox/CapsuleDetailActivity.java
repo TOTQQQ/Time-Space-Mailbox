@@ -1,0 +1,665 @@
+package com.timespace.mailbox;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputFilter;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputLayout;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.timespace.mailbox.databinding.ActivityCapsuleDetailBinding;
+import com.timespace.mailbox.databinding.ItemReplyBinding;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+
+/** Member B: PG-08 unwrap / detail / time dialogue, PRD v2.1.1. */
+public final class CapsuleDetailActivity extends AppCompatActivity {
+
+    public static final String EXTRA_CAPSULE_ID = "capsuleId";
+    public static final String EXTRA_JUST_UNLOCKED = "justUnlocked";
+    public static final String EXTRA_PREVIEW = "previewDetail";
+
+    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter SERVER_TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
+
+    private ActivityCapsuleDetailBinding binding;
+    private DetailApi api;
+    private ComposeApi composeApi;
+    private SessionManager session;
+    private SharedPreferences replyDrafts;
+    private final ExecutorService images = Executors.newSingleThreadExecutor();
+    private final ReplyAdapter replyAdapter = new ReplyAdapter();
+
+    private long capsuleId;
+    private DetailApi.Detail detail;
+    private boolean justUnlocked;
+    private boolean animationPlayed;
+    private boolean preview;
+    private boolean sending;
+    private boolean destroying;
+    private Long compareFileId;
+    private File compareFile;
+    private Uri compareSource;
+    private int imageGeneration;
+    private Call<ApiResponse<DetailApi.Detail>> detailCall;
+    private Call<ApiResponse<DetailApi.Reply>> replyCall;
+    private Call<ApiResponse<JsonObject>> destroyCall;
+    private Call<ApiResponse<JsonObject>> uploadCall;
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickCompare = registerForActivityResult(
+            new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri != null) prepareCompare(uri);
+            });
+    private final ActivityResultLauncher<Intent> compose = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) load();
+            });
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        binding = ActivityCapsuleDetailBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+
+        capsuleId = getIntent().getLongExtra(EXTRA_CAPSULE_ID, 0);
+        justUnlocked = getIntent().getBooleanExtra(EXTRA_JUST_UNLOCKED, false);
+        preview = getIntent().getBooleanExtra(EXTRA_PREVIEW, false)
+                || getIntent().getBooleanExtra("forcePreview", false);
+        animationPlayed = state != null && state.getBoolean("animationPlayed", false);
+        if (capsuleId <= 0) {
+            toast("胶囊编号无效");
+            finish();
+            return;
+        }
+
+        session = SessionManager.get(this);
+        api = RetrofitClient.get(this).create(DetailApi.class);
+        composeApi = RetrofitClient.get(this).create(ComposeApi.class);
+        replyDrafts = getSharedPreferences("reply_drafts", MODE_PRIVATE);
+
+        binding.back.setOnClickListener(v -> finish());
+        binding.retry.setOnClickListener(v -> load());
+        binding.replyInput.setFilters(new InputFilter[]{replyLimit()});
+        binding.pickCompare.setOnClickListener(v -> pickCompare.launch(new PickVisualMediaRequest.Builder()
+                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
+        binding.removeCompare.setOnClickListener(v -> clearCompare());
+        binding.sendReply.setOnClickListener(v -> sendReply());
+        binding.nextStage.setOnClickListener(v -> openNextStage());
+        binding.destroy.setOnClickListener(v -> confirmDestroy());
+
+        binding.replies.setLayoutManager(new LinearLayoutManager(this));
+        binding.replies.setAdapter(replyAdapter);
+
+        String saved = replyDrafts.getString(draftKey(), null);
+        if (saved != null && !saved.trim().isEmpty()) {
+            binding.replyInput.setText(saved);
+            toast("已恢复上次未发送的回信");
+        }
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { finish(); }
+        });
+
+        if (preview) render(previewDetail());
+        else load();
+    }
+
+    private InputFilter replyLimit() {
+        return (source, start, end, dest, from, to) -> {
+            int kept = dest.length() - (to - from);
+            int available = Math.max(0, 1000 - kept);
+            if (source.length() <= available) return null;
+            if (available <= 0) return "";
+            return source.subSequence(0, available);
+        };
+    }
+
+    private String draftKey() {
+        return session.serverUrl() + "_" + session.userId() + "_" + capsuleId;
+    }
+
+    private void load() {
+        binding.loading.setVisibility(View.VISIBLE);
+        binding.error.setVisibility(View.GONE);
+        binding.sealedPanel.setVisibility(View.GONE);
+        binding.openedPanel.setVisibility(View.GONE);
+        if (detailCall != null) detailCall.cancel();
+        detailCall = api.detail(capsuleId);
+        detailCall.enqueue(new Callback<>() {
+            @Override public void onResponse(Call<ApiResponse<DetailApi.Detail>> call,
+                                             Response<ApiResponse<DetailApi.Detail>> response) {
+                if (call.isCanceled()) return;
+                ApiResponse<DetailApi.Detail> reply = response.body();
+                if ((reply == null || reply.data == null) && response.errorBody() != null) {
+                    try (var body = response.errorBody()) {
+                        ApiResponse<?> error = new Gson().fromJson(body.string(), ApiResponse.class);
+                        if (error != null && error.code == 4040) {
+                            toast("胶囊已不存在或已销毁");
+                            finish();
+                            return;
+                        }
+                    } catch (IOException | RuntimeException ignored) {
+                        // Fall through to the generic error state.
+                    }
+                }
+                if (reply != null && reply.isSuccess() && reply.data != null) {
+                    render(reply.data);
+                    return;
+                }
+                if (response.code() == 401 || (reply != null && reply.code == 4010)) return;
+                binding.loading.setVisibility(View.GONE);
+                binding.error.setVisibility(View.VISIBLE);
+                binding.errorMessage.setText(reply == null
+                        ? "读取失败（HTTP " + response.code() + "）"
+                        : (reply.message == null ? "读取失败，请稍后重试" : reply.message));
+            }
+
+            @Override public void onFailure(Call<ApiResponse<DetailApi.Detail>> call, Throwable failure) {
+                if (call.isCanceled()) return;
+                boolean offline = failure instanceof ConnectException || failure instanceof SocketTimeoutException
+                        || failure instanceof NoRouteToHostException || failure instanceof UnknownHostException;
+                if (BuildConfig.DEBUG && offline && SessionManager.EMULATOR_SERVER.equals(session.serverUrl())) {
+                    preview = true;
+                    render(previewDetail());
+                    toast("本地预览模式 · 写操作已禁用");
+                    return;
+                }
+                binding.loading.setVisibility(View.GONE);
+                binding.error.setVisibility(View.VISIBLE);
+                binding.errorMessage.setText(offline
+                        ? "无法连接 " + session.serverUrl() + "，请确认服务已启动"
+                        : "读取失败，请检查服务日志或响应格式");
+            }
+        });
+    }
+
+    private void render(DetailApi.Detail data) {
+        detail = data;
+        binding.loading.setVisibility(View.GONE);
+        binding.error.setVisibility(View.GONE);
+        boolean opened = data.status == 1;
+        binding.statusBadge.setText(opened ? "已开启 · 永久可读" : "封印中");
+        binding.statusBadge.setTextColor(getColor(opened ? R.color.gold : R.color.aqua));
+        binding.sealedPanel.setVisibility(opened ? View.GONE : View.VISIBLE);
+        binding.openedPanel.setVisibility(opened ? View.VISIBLE : View.GONE);
+        if (!opened) {
+            renderSealed(data);
+            return;
+        }
+        renderOpened(data);
+        if (justUnlocked && !animationPlayed) {
+            animationPlayed = true;
+            playUnwrapAnimation();
+        }
+    }
+
+    private void renderSealed(DetailApi.Detail data) {
+        binding.sealedTitle.setText(data.title);
+        binding.sealedMood.setText(data.moodTag == null ? "期许" : data.moodTag);
+        StringBuilder conditions = new StringBuilder();
+        if (data.unlockType == 4) {
+            conditions.append("时光盲盒 · 开启日由缘分决定\n");
+        } else {
+            if (data.unlockType == 1 || data.unlockType == 3) {
+                conditions.append("开启时间：").append(friendlyTime(data.unlockTime)).append("\n");
+                long seconds = remainingSeconds(data.unlockTime);
+                if (seconds > 0) conditions.append(CapsuleAdapter.countdown(seconds)).append("\n");
+            }
+            if (data.unlockType == 2 || data.unlockType == 3) {
+                conditions.append("目标地点：").append(data.locationName == null ? "已隐藏" : data.locationName).append("\n");
+            }
+        }
+        conditions.append("封存于 ").append(friendlyTime(data.createdAt));
+        binding.sealedConditions.setText(conditions.toString());
+    }
+
+    private void renderOpened(DetailApi.Detail data) {
+        binding.detailTitle.setText(data.title);
+        String mood = data.moodTag == null ? "期许" : data.moodTag;
+        String theme = data.themeStyle == 2 ? "极光幻夜" : data.themeStyle == 3 ? "暖金手账" : "深空星辰";
+        binding.detailMeta.setText(mood + " · " + theme + "\n封存于 " + friendlyTime(data.createdAt)
+                + "\n开启于 " + friendlyTime(data.unlockedAt));
+        binding.detailContent.setText(data.content == null ? "" : data.content);
+        if (data.imageFileId != null) {
+            binding.detailImage.setVisibility(View.VISIBLE);
+            AuthGlideModule.file(this, data.imageFileId).into(binding.detailImage);
+        } else {
+            binding.detailImage.setVisibility(View.GONE);
+        }
+        replyAdapter.submit(data.replies);
+        binding.replyEmpty.setVisibility(data.replies == null || data.replies.isEmpty() ? View.VISIBLE : View.GONE);
+        applyWriteGuard();
+    }
+
+    private void applyWriteGuard() {
+        boolean writable = !preview;
+        binding.replyBox.setVisibility(writable ? View.VISIBLE : View.GONE);
+        binding.nextStage.setEnabled(writable);
+        binding.destroy.setEnabled(writable);
+        if (writable) binding.destroy.setTextColor(getColor(R.color.danger));
+    }
+
+    private static final String LOTTIE_UNWRAP = "unwrap_envelope.json";
+    private final Handler unwrapHandler = new Handler(Looper.getMainLooper());
+    private Runnable unwrapTimeout;
+    private boolean unwrapFinished;
+
+    private void playUnwrapAnimation() {
+        unwrapFinished = false;
+        binding.scroll.setVisibility(View.GONE);
+        binding.openedPanel.setAlpha(0f);
+        binding.unwrapOverlay.setAlpha(1f);
+        binding.unwrapOverlay.setVisibility(View.VISIBLE);
+
+        boolean lottieReady = false;
+        try {
+            binding.unwrapLottie.setVisibility(View.VISIBLE);
+            binding.seal.setVisibility(View.GONE);
+            binding.unwrapLottie.setAnimation(LOTTIE_UNWRAP);
+            lottieReady = true;
+        } catch (RuntimeException error) {
+            binding.unwrapLottie.setVisibility(View.GONE);
+            binding.seal.setVisibility(View.VISIBLE);
+        }
+
+        if (lottieReady) {
+            unwrapTimeout = () -> {
+                binding.unwrapLottie.cancelAnimation();
+                finishUnwrap();
+            };
+            unwrapHandler.postDelayed(unwrapTimeout, 2600);
+            binding.unwrapLottie.addAnimatorListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator animation) {
+                    if (unwrapTimeout != null) unwrapHandler.removeCallbacks(unwrapTimeout);
+                    finishUnwrap();
+                }
+            });
+            binding.unwrapLottie.playAnimation();
+        } else {
+            playPropertyFallback();
+        }
+    }
+
+    /** Original property animation kept as fallback when Lottie assets are unavailable. */
+    private void playPropertyFallback() {
+        ObjectAnimator shake = ObjectAnimator.ofFloat(binding.seal, "rotation", 0f, -14f, 11f, -7f, 0f);
+        ObjectAnimator scaleX = ObjectAnimator.ofFloat(binding.seal, View.SCALE_X, 1f, 1.15f, 1f);
+        ObjectAnimator scaleY = ObjectAnimator.ofFloat(binding.seal, View.SCALE_Y, 1f, 1.15f, 1f);
+        ObjectAnimator fade = ObjectAnimator.ofFloat(binding.unwrapOverlay, View.ALPHA, 1f, 0f);
+        AnimatorSet set = new AnimatorSet();
+        set.play(shake).with(scaleX).with(scaleY).before(fade);
+        set.setDuration(700);
+        fade.setDuration(500);
+        set.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) { finishUnwrap(); }
+        });
+        set.start();
+    }
+
+    private void finishUnwrap() {
+        if (unwrapFinished || binding == null || isFinishing() || isDestroyed()) return;
+        unwrapFinished = true;
+        binding.unwrapOverlay.setVisibility(View.GONE);
+        binding.unwrapOverlay.setAlpha(1f);
+        binding.scroll.setVisibility(View.VISIBLE);
+        binding.openedPanel.setAlpha(1f);
+    }
+
+    private void sendReply() {
+        if (sending || preview) return;
+        String content = binding.replyInput.getText().toString().trim();
+        if (content.isEmpty()) {
+            binding.replyField.setError("请输入回信内容");
+            return;
+        }
+        binding.replyField.setError(null);
+        if (detail == null || detail.status != 1) {
+            toast("只有已开启的胶囊才能回信");
+            return;
+        }
+
+        JsonObject body = new JsonObject();
+        String payload = session.serverUrl() + "|" + session.userId() + "|" + capsuleId + "|"
+                + content + "|" + compareFileId;
+        String requestId = UUID.nameUUIDFromBytes(payload.getBytes(StandardCharsets.UTF_8)).toString();
+        body.addProperty("clientRequestId", requestId);
+        body.addProperty("replyContent", content);
+        if (compareFileId != null) body.addProperty("compareImageFileId", compareFileId);
+
+        sending = true;
+        binding.sendReply.setEnabled(false);
+        binding.sendReply.setText("发送中…");
+        if (replyCall != null) replyCall.cancel();
+        replyCall = api.reply(capsuleId, body);
+        replyCall.enqueue(new Callback<>() {
+            @Override public void onResponse(Call<ApiResponse<DetailApi.Reply>> call,
+                                             Response<ApiResponse<DetailApi.Reply>> response) {
+                if (call.isCanceled()) return;
+                ApiResponse<DetailApi.Reply> reply = response.body();
+                if (reply != null && reply.isSuccess() && reply.data != null) {
+                    DetailApi.Reply created = reply.data;
+                    List<DetailApi.Reply> list = detail.replies == null ? new ArrayList<>() : new ArrayList<>(detail.replies);
+                    boolean duplicated = false;
+                    for (DetailApi.Reply item : list) {
+                        if (item.id == created.id) { duplicated = true; break; }
+                    }
+                    if (!duplicated) {
+                        list.add(created);
+                        detail.replyCount++;
+                    }
+                    Collections.sort(list, (a, b) -> {
+                        String left = a.createdAt == null ? "" : a.createdAt;
+                        String right = b.createdAt == null ? "" : b.createdAt;
+                        return left.compareTo(right);
+                    });
+                    replyAdapter.submit(list);
+                    binding.replyEmpty.setVisibility(View.GONE);
+                    binding.replyInput.setText(null);
+                    replyDrafts.edit().remove(draftKey()).apply();
+                    clearCompare();
+                    toast(duplicated ? "回信已发送，无需重复提交" : "回信已寄给过去");
+                    finishReply();
+                    return;
+                }
+                if (response.code() == 401 || (reply != null && reply.code == 4010)) {
+                    replyDrafts.edit().putString(draftKey(), content).apply();
+                    finishReply();
+                    return;
+                }
+                toast(reply == null || reply.message == null ? "回信失败，请重试" : reply.message);
+                finishReply();
+            }
+
+            @Override public void onFailure(Call<ApiResponse<DetailApi.Reply>> call, Throwable failure) {
+                if (call.isCanceled()) return;
+                replyDrafts.edit().putString(draftKey(), content).apply();
+                toast("网络未连接，内容已暂存草稿");
+                finishReply();
+            }
+
+            private void finishReply() {
+                sending = false;
+                binding.sendReply.setEnabled(true);
+                binding.sendReply.setText("发送回信");
+            }
+        });
+    }
+
+    private void prepareCompare(Uri uri) {
+        int generation = ++imageGeneration;
+        compareSource = uri;
+        if (uploadCall != null) uploadCall.cancel();
+        compareFileId = null;
+        binding.compareImage.setVisibility(View.VISIBLE);
+        binding.removeCompare.setVisibility(View.VISIBLE);
+        binding.compareImage.setImageURI(uri);
+        images.execute(() -> {
+            File output = null;
+            try {
+                output = File.createTempFile("compare-", ".jpg", photoDirectory());
+                ComposePhoto.compress(getContentResolver(), uri, output);
+                File ready = output;
+                runOnUiThread(() -> {
+                    if (generation != imageGeneration || isDestroyed() || isFinishing()) {
+                        ready.delete();
+                        return;
+                    }
+                    compareFile = ready;
+                    uploadCompare();
+                });
+            } catch (IOException | RuntimeException error) {
+                if (output != null) output.delete();
+                runOnUiThread(() -> {
+                    if (generation == imageGeneration) {
+                        clearCompare();
+                        toast("对比照处理失败，请重新选择");
+                    }
+                });
+            }
+        });
+    }
+
+    private File photoDirectory() throws IOException {
+        File dir = new File(getCacheDir(), "reply_photos");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("无法创建图片目录");
+        return dir;
+    }
+
+    private void uploadCompare() {
+        if (compareFile == null || preview) return;
+        RequestBody body = RequestBody.create(compareFile, MediaType.get("image/jpeg"));
+        uploadCall = composeApi.upload(MultipartBody.Part.createFormData("file", "compare.jpg", body));
+        uploadCall.enqueue(new Callback<>() {
+            @Override public void onResponse(Call<ApiResponse<JsonObject>> call,
+                                             Response<ApiResponse<JsonObject>> response) {
+                if (call.isCanceled() || call != uploadCall) return;
+                ApiResponse<JsonObject> reply = response.body();
+                if (reply != null && reply.isSuccess() && reply.data != null
+                        && reply.data.has("fileId") && reply.data.get("fileId").isJsonPrimitive()) {
+                    compareFileId = reply.data.get("fileId").getAsLong();
+                    toast("对比照已上传");
+                } else {
+                    clearCompare();
+                    toast("对比照上传失败，请重新选择");
+                }
+            }
+
+            @Override public void onFailure(Call<ApiResponse<JsonObject>> call, Throwable failure) {
+                if (!call.isCanceled() && call == uploadCall) {
+                    clearCompare();
+                    toast("对比照上传失败，请重新选择");
+                }
+            }
+        });
+    }
+
+    private void clearCompare() {
+        ++imageGeneration;
+        if (uploadCall != null) uploadCall.cancel();
+        compareFileId = null;
+        compareSource = null;
+        if (compareFile != null) { compareFile.delete(); compareFile = null; }
+        binding.compareImage.setImageURI(null);
+        binding.compareImage.setVisibility(View.GONE);
+        binding.removeCompare.setVisibility(View.GONE);
+    }
+
+    private void openNextStage() {
+        if (preview || detail == null) {
+            toast("预览模式仅供查看样式");
+            return;
+        }
+        Intent intent = new Intent(this, ComposeActivity.class)
+                .putExtra(ComposeActivity.PARENT_ID, detail.id)
+                .putExtra(ComposeActivity.PARENT_TITLE, detail.title);
+        compose.launch(intent);
+    }
+
+    private void confirmDestroy() {
+        if (preview || detail == null || destroying) return;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("确认销毁这枚时空胶囊？")
+                .setMessage("销毁后，原信、附件图片及所有回信记录将被永久清除且无法恢复。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("确认销毁", (dialog, which) -> destroy())
+                .show();
+    }
+
+    private void destroy() {
+        destroying = true;
+        binding.destroy.setEnabled(false);
+        if (destroyCall != null) destroyCall.cancel();
+        destroyCall = api.destroy(capsuleId);
+        destroyCall.enqueue(new Callback<>() {
+            @Override public void onResponse(Call<ApiResponse<JsonObject>> call,
+                                             Response<ApiResponse<JsonObject>> response) {
+                if (call.isCanceled()) return;
+                ApiResponse<JsonObject> reply = response.body();
+                if (reply != null && (reply.isSuccess() || reply.code == 4040)) {
+                    setResult(RESULT_OK);
+                    toast("胶囊已销毁");
+                    finish();
+                    return;
+                }
+                toast(reply == null || reply.message == null ? "销毁失败，请重试" : reply.message);
+                destroying = false;
+                binding.destroy.setEnabled(true);
+            }
+
+            @Override public void onFailure(Call<ApiResponse<JsonObject>> call, Throwable failure) {
+                if (call.isCanceled()) return;
+                toast("销毁失败，请检查网络后重试");
+                destroying = false;
+                binding.destroy.setEnabled(true);
+            }
+        });
+    }
+
+    private static String friendlyTime(String value) {
+        if (value == null || value.trim().isEmpty()) return "—";
+        return value.trim();
+    }
+
+    private static long remainingSeconds(String value) {
+        if (value == null) return 0;
+        try {
+            long deadline = LocalDateTime.parse(value.trim(), SERVER_TIME).atZone(ZONE).toInstant().toEpochMilli();
+            return Math.max(0, (deadline - System.currentTimeMillis() + 999) / 1000);
+        } catch (DateTimeParseException ignored) {
+            return 0;
+        }
+    }
+
+    private DetailApi.Detail previewDetail() {
+        DetailApi.Detail data = new DetailApi.Detail();
+        data.id = capsuleId;
+        data.title = "写给毕业时的自己";
+        data.moodTag = "期许";
+        data.themeStyle = 1;
+        data.unlockType = 1;
+        data.status = 1;
+        data.replyCount = 2;
+        data.createdAt = "2026-06-01 10:00:00";
+        data.unlockedAt = "2026-12-20 10:00:00";
+        data.content = "希望你看到这封信的时候，依然记得今天为什么出发。\n"
+                + "那些看起来很远的目标，其实都是一天一天走到的。\n"
+                + "如果现在的生活和你想象的不一样，也请别急着否定自己——\n"
+                + "你走过的每一步，都算数。";
+        DetailApi.Reply first = new DetailApi.Reply();
+        first.id = 1;
+        first.replyContent = "今天终于拆开了这封信。毕业设计熬过的夜，现在想起来都是值得的。";
+        first.createdAt = "2026-12-20 10:12:00";
+        DetailApi.Reply second = new DetailApi.Reply();
+        second.id = 2;
+        second.replyContent = "下一次，想把“写给下一阶段的自己”这件事也坚持下来。";
+        second.createdAt = "2026-12-21 09:30:00";
+        data.replies = java.util.Arrays.asList(first, second);
+        return data;
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean("animationPlayed", animationPlayed);
+        String content = binding.replyInput.getText() == null ? "" : binding.replyInput.getText().toString().trim();
+        if (!content.isEmpty()) replyDrafts.edit().putString(draftKey(), content).apply();
+    }
+
+    @Override protected void onDestroy() {
+        ++imageGeneration;
+        if (unwrapTimeout != null) unwrapHandler.removeCallbacks(unwrapTimeout);
+        if (binding != null) binding.unwrapLottie.cancelAnimation();
+        if (detailCall != null) detailCall.cancel();
+        if (replyCall != null) replyCall.cancel();
+        if (destroyCall != null) destroyCall.cancel();
+        if (uploadCall != null) uploadCall.cancel();
+        images.shutdownNow();
+        if (compareFile != null) compareFile.delete();
+        super.onDestroy();
+    }
+
+    private static final class ReplyAdapter extends RecyclerView.Adapter<ReplyAdapter.Holder> {
+        private final List<DetailApi.Reply> items = new ArrayList<>();
+
+        void submit(List<DetailApi.Reply> replies) {
+            items.clear();
+            if (replies != null) items.addAll(replies);
+            notifyDataSetChanged();
+        }
+
+        @Override public Holder onCreateViewHolder(ViewGroup parent, int type) {
+            return new Holder(ItemReplyBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+        }
+
+        @Override public void onBindViewHolder(Holder holder, int position) {
+            DetailApi.Reply reply = items.get(position);
+            holder.view.content.setText(reply.replyContent == null ? "" : reply.replyContent);
+            holder.view.meta.setText("回信 · " + (reply.createdAt == null ? "—" : reply.createdAt));
+            if (reply.compareImageFileId != null) {
+                holder.view.image.setVisibility(View.VISIBLE);
+                AuthGlideModule.file(holder.itemView.getContext(), reply.compareImageFileId).into(holder.view.image);
+            } else {
+                holder.view.image.setVisibility(View.GONE);
+            }
+        }
+
+        @Override public int getItemCount() { return items.size(); }
+
+        static final class Holder extends RecyclerView.ViewHolder {
+            final ItemReplyBinding view;
+            Holder(ItemReplyBinding view) {
+                super(view.getRoot());
+                this.view = view;
+            }
+        }
+    }
+}
