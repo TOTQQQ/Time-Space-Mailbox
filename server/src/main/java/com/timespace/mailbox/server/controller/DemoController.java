@@ -26,6 +26,10 @@ public class DemoController {
 
     private final DemoService demoService;
 
+    /**
+     * 扩展查询接口（不在 PRD 10.2 冻结清单内）：供 C 端演示沙盒面板读取当前时间偏移与模拟坐标，
+     * 同样执行仅演示账号可用的隔离校验（AC-018）。
+     */
     @GetMapping("/state")
     public ApiResponse<Map<String, Object>> state(
             @RequestAttribute(AuthInterceptor.ATTR_USER_ID) Long userId) {

@@ -53,6 +53,7 @@ public class CapsuleService {
 
     // ------------------------------------------------------------------ 列表
 
+    @Transactional
     public PageResult list(long userId, String filterRaw, LocationPayload locPayload, int page, int size) {
         String filter = filterRaw == null || filterRaw.isBlank() ? "ALL" : filterRaw.trim().toUpperCase();
         if (!Set.of("ALL", "SEALED", "READY", "UNLOCKED").contains(filter)) {
@@ -73,6 +74,8 @@ public class CapsuleService {
         long unlockedCount = 0;
         List<Capsule> matched = new ArrayList<>();
         for (Capsule c : all) {
+            // 兜底：客户端未调用 location-ping 时，任何带有效定位的读取（列表）也记录“已离开创建时范围”
+            markLeftIfNeeded(c, loc, userId);
             CapsuleEvaluator.Evaluation ev = evaluator.evaluate(c, loc, now);
             boolean unlocked = c.getStatus() != null && c.getStatus() == 1;
             boolean ready = !unlocked && ev.isCanOpen();
@@ -145,8 +148,8 @@ public class CapsuleService {
         if (content == null || content.trim().isEmpty()) {
             throw new BizException(4001, "信件正文不能为空");
         }
-        if (content.length() > 20000) {
-            throw new BizException(4001, "信件正文过长");
+        if (content.length() > 15000) {
+            throw new BizException(4001, "信件正文不能超过 15000 字");
         }
         String moodTag = req.getMoodTag() == null || req.getMoodTag().trim().isEmpty()
                 ? "期许" : req.getMoodTag().trim();
@@ -210,11 +213,18 @@ public class CapsuleService {
             if (locationName != null && locationName.isEmpty()) {
                 locationName = null;
             }
-            // 创建时已在目标范围内 → has_left_since_create = 0（地点胶囊需离开后再次进入）
-            if (loc.isValid()) {
-                double distance = GeoUtils.distanceMeters(loc.getLat(), loc.getLng(), targetLat, targetLng);
-                hasLeft = distance <= radius + 1e-9 ? 0 : 1;
+            // PRD 6.2：地点胶囊 / 时空双重胶囊必须携带有效定位，否则拒绝创建
+            // （不再降级为 has_left_since_create = 1，避免绕过“创建时在范围内需离开再进入”的规则）
+            if (loc.isAbsent()) {
+                throw new BizException(4001, "封存地点胶囊需要有效定位，请开启定位后重试");
             }
+            if (loc.isInvalid()) {
+                throw new BizException(4001, loc.getError() == null
+                        ? "定位无效，请刷新定位后重试" : loc.getError());
+            }
+            // 创建时已在目标范围内 → has_left_since_create = 0（地点胶囊需离开后再次进入）
+            double distance = GeoUtils.distanceMeters(loc.getLat(), loc.getLng(), targetLat, targetLng);
+            hasLeft = distance <= radius + 1e-9 ? 0 : 1;
         }
         if (unlockType == 4) {
             String range = req.getRandomRangeType();
@@ -272,10 +282,12 @@ public class CapsuleService {
 
     // ------------------------------------------------------------------ 详情
 
+    @Transactional
     public CapsuleDetail detail(long userId, long id, LocationPayload locPayload) {
         Capsule capsule = requireOwned(userId, id);
         LocalDateTime now = demoService.effectiveNow(userId);
         ResolvedLocation loc = locationService.resolve(userId, locPayload);
+        markLeftIfNeeded(capsule, loc, userId);
         CapsuleEvaluator.Evaluation ev = evaluator.evaluate(capsule, loc, now);
         return buildDetail(capsule, ev);
     }
@@ -287,6 +299,7 @@ public class CapsuleService {
         Capsule capsule = requireOwned(userId, id);
         LocalDateTime now = demoService.effectiveNow(userId);
         ResolvedLocation loc = locationService.resolve(userId, payload);
+        markLeftIfNeeded(capsule, loc, userId);
         CapsuleEvaluator.Evaluation ev = evaluator.evaluate(capsule, loc, now);
 
         // 已开启：幂等返回原详情，保持首次 unlocked_at 不变
@@ -318,11 +331,16 @@ public class CapsuleService {
             } else if (loc.isAbsent()) {
                 throw new BizException(4002, "尚未获得有效定位，无法校验地点条件", locationData(ev, false));
             } else {
-                throw new BizException(4001, loc.getError());
+                throw new BizException(4001, loc.getError() == null
+                        ? "定位无效，请刷新定位后重试" : loc.getError());
             }
         } else if (type == 3) {
             if (loc.isInvalid()) {
-                throw new BizException(4001, loc.getError());
+                throw new BizException(4001, loc.getError() == null
+                        ? "定位无效，请刷新定位后重试" : loc.getError());
+            }
+            if (loc.isAbsent()) {
+                throw new BizException(4001, "尚未获得有效定位，无法校验地点条件");
             }
             if (!(ev.isTimeReached() && ev.isLocationReached())) {
                 throw new BizException(4005, "时空双重条件尚未全部满足", dualData(ev, loc.isValid()));
@@ -361,23 +379,7 @@ public class CapsuleService {
             throw new BizException(4001, loc.getError());
         }
         LocalDateTime now = demoService.effectiveNow(userId);
-        int type = capsule.getUnlockType() == null ? 1 : capsule.getUnlockType();
-        boolean sealed = capsule.getStatus() == null || capsule.getStatus() == 0;
-        if ((type == 2 || type == 3) && sealed
-                && capsule.getHasLeftSinceCreate() != null && capsule.getHasLeftSinceCreate() == 0
-                && capsule.getTargetLat() != null && capsule.getTargetLng() != null) {
-            double distance = GeoUtils.distanceMeters(loc.getLat(), loc.getLng(),
-                    capsule.getTargetLat(), capsule.getTargetLng());
-            int radius = capsule.getUnlockRadius() == null ? 300 : capsule.getUnlockRadius();
-            if (distance > radius + 1e-9) {
-                capsuleMapper.update(null, new LambdaUpdateWrapper<Capsule>()
-                        .eq(Capsule::getId, id)
-                        .eq(Capsule::getUserId, userId)
-                        .eq(Capsule::getStatus, 0)
-                        .set(Capsule::getHasLeftSinceCreate, 1));
-                capsule.setHasLeftSinceCreate(1);
-            }
-        }
+        markLeftIfNeeded(capsule, loc, userId);
         CapsuleEvaluator.Evaluation ev = evaluator.evaluate(capsule, loc, now);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("hasLeftSinceCreate", ev.isHasLeftSinceCreate());
@@ -456,6 +458,46 @@ public class CapsuleService {
     }
 
     // ------------------------------------------------------------------ 内部辅助
+
+    /**
+     * 地点/双重胶囊：未开启、创建时在目标范围内（has_left_since_create = 0）且本次定位有效且在半径外时，
+     * 将 has_left_since_create 原子置 1。作为 location-ping 的兜底，list / detail / unlock 均会调用，
+     * 保证即使用户端未主动 ping，离开范围这一事实也能落库。
+     */
+    private void markLeftIfNeeded(Capsule capsule, ResolvedLocation loc, long userId) {
+        if (capsule == null || loc == null || !loc.isValid()) {
+            return;
+        }
+        if (capsule.getStatus() != null && capsule.getStatus() != 0) {
+            return;
+        }
+        int type = capsule.getUnlockType() == null ? 1 : capsule.getUnlockType();
+        if (type != 2 && type != 3) {
+            return;
+        }
+        if (capsule.getHasLeftSinceCreate() == null || capsule.getHasLeftSinceCreate() != 0) {
+            return;
+        }
+        if (capsule.getTargetLat() == null || capsule.getTargetLng() == null) {
+            return;
+        }
+        double distance = GeoUtils.distanceMeters(loc.getLat(), loc.getLng(),
+                capsule.getTargetLat(), capsule.getTargetLng());
+        int radius = capsule.getUnlockRadius() == null ? 300 : capsule.getUnlockRadius();
+        if (distance <= radius + 1e-9) {
+            return;
+        }
+        int updated = capsuleMapper.update(null, new LambdaUpdateWrapper<Capsule>()
+                .eq(Capsule::getId, capsule.getId())
+                .eq(Capsule::getUserId, userId)
+                .eq(Capsule::getStatus, 0)
+                .eq(Capsule::getHasLeftSinceCreate, 0)
+                .set(Capsule::getHasLeftSinceCreate, 1));
+        if (updated > 0) {
+            // 同步内存态，保证本次请求的返回值（hasLeftSinceCreate / canOpen）与库中一致
+            capsule.setHasLeftSinceCreate(1);
+        }
+    }
 
     private Capsule findExisting(long userId, String clientRequestId) {
         return capsuleMapper.selectOne(new LambdaQueryWrapper<Capsule>()

@@ -58,6 +58,7 @@ public class FileService {
         } catch (IOException e) {
             throw new IllegalStateException("无法创建附件存储目录: " + root, e);
         }
+        log.info("附件私有存储目录: {}", root);
     }
 
     /** 上传图片：校验大小与真实文件头，保存为 TEMP 临时文件。 */

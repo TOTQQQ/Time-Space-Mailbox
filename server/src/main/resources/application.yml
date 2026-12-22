@@ -30,11 +30,13 @@ mybatis-plus:
 
 app:
   token:
-    # 生产环境请通过环境变量 TOKEN_SECRET 覆盖
+    # 生产/答辩现场请通过环境变量 TOKEN_SECRET 覆盖（使用默认值时启动日志会打印 WARN 告警）
     secret: ${TOKEN_SECRET:time-space-mailbox-course-secret-2026-change-me}
     ttl-seconds: ${TOKEN_TTL_SECONDS:2592000}
   file:
-    # 私有附件存储目录（不放在静态资源目录下，避免被直接访问绕过鉴权）
+    # 私有附件存储目录（不放在静态资源目录下，避免被直接访问绕过鉴权）。
+    # 相对启动工作目录解析（mvn spring-boot:run 时为 server/，IDEA 以项目根启动时为项目根），
+    # .gitignore 已忽略任意层级的 data/，启动日志会打印解析后的绝对路径。
     storage-path: ${UPLOAD_DIR:./data/uploads}
     cleanup-cron: "${FILE_CLEANUP_CRON:0 0 2 * * ?}"
 
