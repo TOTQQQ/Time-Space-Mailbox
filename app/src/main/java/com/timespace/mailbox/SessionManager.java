@@ -35,6 +35,9 @@ public final class SessionManager {
         prefs.edit().putString("token", token).putLong("userId", id).putString("username", name)
                 .putString("birthday", birthday).putBoolean("isDemoAccount", demo).apply();
     }
+    public synchronized void setBirthday(String value) {
+        prefs.edit().putString("birthday", value).apply();
+    }
     public synchronized void logout() {
         prefs.edit().clear().putString("serverUrl", serverUrl()).apply();
     }

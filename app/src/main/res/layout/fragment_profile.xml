@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/night_sky" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="8dp" android:text="@string/profile" android:textColor="@color/primary_text" android:textSize="24sp" android:textStyle="bold"/>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/frosted_card" android:orientation="vertical" android:padding="16dp">
+            <TextView android:id="@+id/account_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/primary_text" android:textSize="20sp" android:textStyle="bold"/>
+            <TextView android:id="@+id/account_type" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/secondary_text" android:textSize="13sp"/>
+            <TextView android:id="@+id/account_birthday" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/secondary_text" android:textSize="14sp"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/birthday_btn" style="?attr/materialButtonOutlinedStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="设置生日"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/frosted_card" android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="服务端地址" android:textColor="@color/muted" android:textSize="13sp"/>
+            <TextView android:id="@+id/server_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/primary_text" android:textSize="15sp"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/server_btn" style="?attr/materialButtonOutlinedStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="修改服务器地址"/>
+        </LinearLayout>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/frosted_card" android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="本地缓存" android:textColor="@color/muted" android:textSize="13sp"/>
+            <TextView android:id="@+id/cache_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="正在统计…" android:textColor="@color/primary_text" android:textSize="15sp"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/cache_clear" style="?attr/materialButtonOutlinedStyle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="清理缓存"/>
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/demo_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/frosted_card" android:orientation="vertical" android:padding="16dp" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="演示沙盒 · 仅演示账号可见" android:textColor="@color/demo" android:textSize="15sp" android:textStyle="bold"/>
+            <TextView android:id="@+id/demo_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="正在读取演示状态…" android:textColor="@color/secondary_text" android:textSize="13sp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton android:id="@+id/demo_day1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="+1 天"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/demo_day7" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="+7 天"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/demo_day30" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:insetTop="0dp" android:insetBottom="0dp" android:text="+30 天"/>
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/demo_mock" style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="设置模拟坐标"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/demo_blindbox" style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="盲盒一键到期"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/demo_reset" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="重置演示数据" android:textColor="@color/night" app:backgroundTint="@color/danger"/>
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton android:id="@+id/logout" style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:layout_marginBottom="16dp" android:text="退出登录" android:textColor="@color/danger"/>
+    </LinearLayout>
+</ScrollView>
