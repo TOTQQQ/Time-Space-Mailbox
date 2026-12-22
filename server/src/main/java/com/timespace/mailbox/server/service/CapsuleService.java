@@ -339,9 +339,8 @@ public class CapsuleService {
                 throw new BizException(4001, loc.getError() == null
                         ? "定位无效，请刷新定位后重试" : loc.getError());
             }
-            if (loc.isAbsent()) {
-                throw new BizException(4001, "尚未获得有效定位，无法校验地点条件");
-            }
+            // 未上报定位（ABSENT）不单独报 4001：按 PRD 4005 返回 dualData（locationReached=false），
+            // 由客户端弹窗同时展示时间与地点两项条件；定位非法（精度/过期/坐标系）才按 4001 提示原文。
             if (!(ev.isTimeReached() && ev.isLocationReached())) {
                 throw new BizException(4005, "时空双重条件尚未全部满足", dualData(ev, loc.isValid()));
             }

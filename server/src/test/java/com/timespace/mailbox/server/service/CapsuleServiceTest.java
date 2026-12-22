@@ -326,6 +326,20 @@ class CapsuleServiceTest {
     }
 
     @Test
+    void unlockDualCapsuleWithoutLocationReturns4005WithDualData() {
+        Capsule c = sealedLocationCapsule(3, 1);
+        when(capsuleMapper.selectById(CAPSULE_ID)).thenReturn(c);
+        when(locationService.resolve(eq(USER_ID), any(LocationPayload.class))).thenReturn(absent());
+
+        BizException ex = assertThrows(BizException.class,
+                () -> capsuleService.unlock(USER_ID, CAPSULE_ID, new LocationPayload()));
+
+        assertEquals(4005, ex.getCode());
+        assertNotNull(ex.getData());
+        verify(capsuleMapper, never()).update(any(), any());
+    }
+
+    @Test
     void unlockType1BeforeTimeReturns4004WithUnlockTime() {
         Capsule c = sealedLocationCapsule(1, 1);
         c.setUnlockTime(NOW.plusHours(2));
