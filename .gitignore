@@ -7,3 +7,8 @@ local.properties
 server/target/
 server/data/
 server/logs/
+# 附件目录（相对启动工作目录，可能是项目根/data 或 server/data）
+data/
+
+# IDE 个人配置
+.idea/dbnavigator.xml
