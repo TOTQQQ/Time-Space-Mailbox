@@ -2,3 +2,8 @@ local.properties
 .gradle/
 **/build/
 .kotlin/
+
+# Spring Boot server
+server/target/
+server/data/
+server/logs/

@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: time-space-mailbox-server
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 可通过环境变量 DB_USERNAME / DB_PASSWORD 覆盖；默认连接本机 MySQL 8.0
+    url: jdbc:mysql://localhost:3306/time_mailbox?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 8MB
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      encoding: UTF-8
+  jackson:
+    default-property-inclusion: always
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+app:
+  token:
+    # 生产环境请通过环境变量 TOKEN_SECRET 覆盖
+    secret: ${TOKEN_SECRET:time-space-mailbox-course-secret-2026-change-me}
+    ttl-seconds: ${TOKEN_TTL_SECONDS:2592000}
+  file:
+    # 私有附件存储目录（不放在静态资源目录下，避免被直接访问绕过鉴权）
+    storage-path: ${UPLOAD_DIR:./data/uploads}
+    cleanup-cron: "${FILE_CLEANUP_CRON:0 0 2 * * ?}"
+
+logging:
+  level:
+    com.timespace.mailbox.server: INFO
