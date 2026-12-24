@@ -12,6 +12,7 @@ public final class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
     private SessionManager session;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (prefs, key) -> updateBanner();
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         session = SessionManager.get(this);
@@ -23,6 +24,12 @@ public final class MainActivity extends AppCompatActivity {
         }
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        NotificationChannels.ensure(this);
+        if (session.userId() > 0) {
+            ReadyCheckScheduler.schedule(this);
+        }
+
         binding.navigation.setOnItemSelectedListener(item -> {
             int id = item.getItemId();
             Fragment page = id == R.id.profile ? new ProfileFragment()
@@ -33,21 +40,25 @@ public final class MainActivity extends AppCompatActivity {
         if (state == null) binding.navigation.setSelectedItemId(
                 getIntent().getBooleanExtra("openProfile", false) ? R.id.profile : R.id.home);
     }
+
     @Override protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         if (binding != null && intent.getBooleanExtra("openProfile", false))
             binding.navigation.setSelectedItemId(R.id.profile);
     }
+
     @Override protected void onStart() {
         super.onStart();
         if (binding == null) return;
         session.prefs.registerOnSharedPreferenceChangeListener(listener);
         updateBanner();
     }
+
     @Override protected void onStop() {
         if (binding != null) session.prefs.unregisterOnSharedPreferenceChangeListener(listener);
         super.onStop();
     }
+
     private void updateBanner() {
         binding.demoBanner.setVisibility(session.isDemoAccount() ? View.VISIBLE : View.GONE);
     }

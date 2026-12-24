@@ -148,15 +148,33 @@ public final class HomeViewModel extends AndroidViewModel {
             if (page.sealedCount != null && page.unlockedCount != null && page.readyCount != null) {
                 state.setValue(UiState.success(new HomeData(records, page.sealedCount,
                         page.unlockedCount, page.readyCount, location != null)));
+                cacheToRoom(records);
                 return;
             }
             requestPage(CapsuleApi.Filter.ALL, location, 1, 1, true, all ->
-                requestPage(CapsuleApi.Filter.UNLOCKED, location, 1, 1, true, unlocked ->
-                    requestPage(CapsuleApi.Filter.READY, location, 1, 1, true, ready ->
-                        state.setValue(UiState.success(new HomeData(records,
-                                Math.max(0, all.total - unlocked.total), unlocked.total,
-                                ready.total, location != null))))));
+                    requestPage(CapsuleApi.Filter.UNLOCKED, location, 1, 1, true, unlocked ->
+                            requestPage(CapsuleApi.Filter.READY, location, 1, 1, true, ready -> {
+                                state.setValue(UiState.success(new HomeData(records,
+                                        Math.max(0, all.total - unlocked.total), unlocked.total,
+                                        ready.total, location != null)));
+                                cacheToRoom(records);
+                            })));
         });
+    }
+
+    /** 成员 C：列表写入 Room（serverUrl + userId + id 隔离，防剧透清洗在 Writer 内） */
+    private void cacheToRoom(List<CapsuleApi.Summary> records) {
+        if (records == null || records.isEmpty()) return;
+        String server = session.serverUrl();
+        long userId = session.userId();
+        if (userId == 0) return;
+        List<CapsuleEntity> entities = CapsuleCacheWriter.fromSummaries(server, userId, records);
+        new Thread(() -> {
+            try {
+                AppDatabase.get(getApplication()).capsuleDao().upsertCapsules(entities);
+            } catch (Exception ignored) {
+            }
+        }).start();
     }
 
     private interface PageResult { void accept(CapsuleApi.Page page); }
