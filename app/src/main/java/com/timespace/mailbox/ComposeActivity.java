@@ -21,12 +21,15 @@ import com.bumptech.glide.Glide;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.gson.Gson;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.timespace.mailbox.databinding.ActivityComposeBinding;
 import java.io.File;
 import java.io.IOException;
-import java.time.*;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +49,7 @@ public final class ComposeActivity extends AppCompatActivity {
     private static final String[] RANGES = {"RANDOM_30_DAYS", "RANDOM_180_DAYS", "RANDOM_365_DAYS", "RANDOM_BIRTHDAY"};
     private static final String[] RANGE_LABELS = {"未来 30 天", "未来半年", "未来一年", "生日"};
     private static final String[] MOODS = {"期许", "快乐", "迷茫", "坚定", "秘密"};
+
     private final ExecutorService images = Executors.newSingleThreadExecutor();
     private ActivityComposeBinding ui;
     private ComposeDraftManager drafts;
@@ -60,7 +64,8 @@ public final class ComposeActivity extends AppCompatActivity {
     private File cameraFile, compressed;
     private Uri source;
     private Long fileId;
-    private Call<ApiResponse<JsonObject>> uploadCall, sealCall;
+    private Call<ApiResponse<JsonObject>> uploadCall;
+    private Call<ApiResponse<JsonElement>> sealCall;
     private HomeViewModel.Fix locationFix;
 
     private final ActivityResultLauncher<PickVisualMediaRequest> picker = registerForActivityResult(
@@ -200,7 +205,7 @@ public final class ComposeActivity extends AppCompatActivity {
         draft.content = ui.body.getText().toString();
         int mood = ui.mood.getCheckedChipId();
         draft.mood = mood == R.id.joy ? MOODS[1] : mood == R.id.lost ? MOODS[2]
-                : mood == R.id.firm ? MOODS[3] : mood == R.id.secret ? MOODS[4] : MOODS[0];
+                                                   : mood == R.id.firm ? MOODS[3] : mood == R.id.secret ? MOODS[4] : MOODS[0];
     }
 
     private boolean timed() { return draft.type == 1 || draft.type == 3; }
@@ -234,7 +239,7 @@ public final class ComposeActivity extends AppCompatActivity {
         if (step == 3) {
             String conditions = draft.type == 4 ? "时光盲盒 · " + RANGE_LABELS[rangeIndex()]
                     : (timed() ? "开启时间 " + date(draft.time) : "")
-                    + (located() ? (timed() ? "\n" : "") + draft.locationName + " · " + draft.radius + " 米" : "");
+                      + (located() ? (timed() ? "\n" : "") + draft.locationName + " · " + draft.radius + " 米" : "");
             ui.summary.setText(draft.title + "\n" + draft.mood + " · "
                     + new String[]{"深空星辰", "极光幻夜", "暖金手账"}[draft.style - 1]
                     + "\n\n" + draft.content + "\n\n" + conditions);
@@ -250,12 +255,12 @@ public final class ComposeActivity extends AppCompatActivity {
         ZonedDateTime selected = draft.time == 0 ? ZonedDateTime.now(ZONE).plusDays(1)
                 : Instant.ofEpochMilli(draft.time).atZone(ZONE);
         DatePickerDialog picker = new DatePickerDialog(this, (view, y, m, d) ->
-            new TimePickerDialog(this, (clock, h, minute) -> {
-                long time = LocalDateTime.of(y, m + 1, d, h, minute).atZone(ZONE).toInstant().toEpochMilli();
-                if (time < System.currentTimeMillis() + 300_000) toast("请选择至少 5 分钟后的时间");
-                else { draft.time = time; render(); }
-            }, selected.getHour(), selected.getMinute(), true).show(),
-            selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
+                new TimePickerDialog(this, (clock, h, minute) -> {
+                    long time = LocalDateTime.of(y, m + 1, d, h, minute).atZone(ZONE).toInstant().toEpochMilli();
+                    if (time < System.currentTimeMillis() + 300_000) toast("请选择至少 5 分钟后的时间");
+                    else { draft.time = time; render(); }
+                }, selected.getHour(), selected.getMinute(), true).show(),
+                selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
         picker.show();
     }
 
@@ -465,15 +470,20 @@ public final class ComposeActivity extends AppCompatActivity {
         render();
         sealCall = api.seal(request);
         sealCall.enqueue(new Callback<>() {
-            @Override public void onResponse(Call<ApiResponse<JsonObject>> call, Response<ApiResponse<JsonObject>> response) {
+            @Override public void onResponse(Call<ApiResponse<JsonElement>> call, Response<ApiResponse<JsonElement>> response) {
                 if (call.isCanceled() || isFinishing()) return;
-                ApiResponse<JsonObject> reply = response.body();
+                ApiResponse<JsonElement> reply = response.body();
+                android.util.Log.w("Compose", "seal http=" + response.code()
+                        + " reply=" + (reply == null ? "null" : (reply.code + " " + reply.message)));
                 if (reply != null && reply.isSuccess()) {
                     sealed = true;
                     drafts.clear();
                     clearImage();
                     setResult(RESULT_OK);
-                    JsonElement left = reply.data == null ? null : reply.data.get("hasLeftSinceCreate");
+                    JsonElement left = null;
+                    if (reply.data != null && reply.data.isJsonObject()) {
+                        left = reply.data.getAsJsonObject().get("hasLeftSinceCreate");
+                    }
                     boolean inside = located() && left != null && left.isJsonPrimitive()
                             && ("false".equals(left.getAsString()) || "0".equals(left.getAsString()));
                     if (inside) {
@@ -484,7 +494,8 @@ public final class ComposeActivity extends AppCompatActivity {
                     } else { toast("封存成功"); finish(); }
                 } else failed(reply == null ? null : reply.message);
             }
-            @Override public void onFailure(Call<ApiResponse<JsonObject>> call, Throwable failure) {
+            @Override public void onFailure(Call<ApiResponse<JsonElement>> call, Throwable failure) {
+                android.util.Log.w("Compose", "seal failure: " + failure);
                 if (!call.isCanceled() && !isFinishing()) failed(null);
             }
         });

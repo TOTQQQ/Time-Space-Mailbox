@@ -1,24 +1,34 @@
 package com.timespace.mailbox;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
-import androidx.fragment.app.Fragment;
+
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
+
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonObject;
 import com.timespace.mailbox.databinding.FragmentHomeBinding;
+
 import java.util.Collections;
 
 public final class HomeFragment extends Fragment implements CapsuleAdapter.Listener {
+    private static final int REQ_LOCATION = 1001;
+
     private FragmentHomeBinding binding;
     private HomeViewModel model;
     private CapsuleAdapter adapter;
+    private LocationHelper locationHelper;
+    private boolean locationRequested;
+
     private final ActivityResultLauncher<Intent> detail = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (model != null) model.refresh(model.filter);
@@ -39,7 +49,7 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
 
     /** Member C supplies GCJ02 fixes on the main thread while this view is active. */
     public void onLocationAvailable(HomeViewModel.Fix fix) {
-        if (binding != null) model.setFix(fix);
+        if (binding != null && model != null) model.setFix(fix);
     }
 
     @Override public void onViewCreated(View view, Bundle state) {
@@ -52,8 +62,16 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
         binding.filters.setOnCheckedStateChangeListener((group, checked) -> {
             if (!checked.isEmpty()) model.refresh(filter(checked.get(0)));
         });
-        binding.refresh.setOnRefreshListener(() -> model.refresh(model.filter));
-        binding.retry.setOnClickListener(v -> model.refresh(model.filter));
+        binding.refresh.setOnRefreshListener(() -> {
+            locationRequested = false;
+            requestLocationOnce();
+            model.refresh(model.filter);
+        });
+        binding.retry.setOnClickListener(v -> {
+            locationRequested = false;
+            requestLocationOnce();
+            model.refresh(model.filter);
+        });
         binding.preview.setOnClickListener(v -> {
             model.startPreview();
             binding.filters.check(R.id.filter_all);
@@ -78,6 +96,40 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
             }
         });
         if (model.state.getValue() == null) model.refresh(model.filter);
+    }
+
+    private void requestLocationOnce() {
+        if (locationRequested || binding == null || !isAdded()) return;
+        if (requireContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            }, REQ_LOCATION);
+            return;
+        }
+        locationRequested = true;
+        if (locationHelper == null) locationHelper = new LocationHelper(requireContext());
+        locationHelper.requestOnce(new LocationHelper.Callback() {
+            @Override public void onSuccess(LocationPayload payload) {
+                if (binding == null || !isAdded() || payload == null) return;
+                HomeViewModel.Fix fix = new HomeViewModel.Fix(
+                        payload.currentLat, payload.currentLng, payload.accuracy, payload.locationTime);
+                if (fix.valid()) onLocationAvailable(fix);
+            }
+
+            @Override public void onFail(String message) {
+            }
+        });
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_LOCATION && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            locationRequested = false;
+            requestLocationOnce();
+        }
     }
 
     private void render(UiState<HomeViewModel.HomeData> state) {
@@ -145,10 +197,18 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
             return;
         }
         if (response.isSuccess()) {
+            if (!action.unlock) {
+                SessionManager session = SessionManager.get(requireContext());
+                CapsuleCacheCleaner.clear(requireContext(), session.serverUrl(), session.userId(), action.id);
+            }
             if (action.unlock) openDetail(action.id, true);
             return;
         }
-        if (!action.unlock && response.code == 4040) return;
+        if (!action.unlock && response.code == 4040) {
+            SessionManager session = SessionManager.get(requireContext());
+            CapsuleCacheCleaner.clear(requireContext(), session.serverUrl(), session.userId(), action.id);
+            return;
+        }
         JsonObject data = response.data;
         String title = "开启条件尚未满足";
         String text;
@@ -236,6 +296,7 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
     @Override public void onStart() {
         super.onStart();
         binding.capsules.post(ticker);
+        requestLocationOnce();
     }
 
     @Override public void onStop() {
@@ -245,6 +306,10 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
 
     @Override public void onDestroyView() {
         binding.capsules.setAdapter(null);
+        if (locationHelper != null) {
+            locationHelper.destroy();
+            locationHelper = null;
+        }
         binding = null;
         super.onDestroyView();
     }
