@@ -66,6 +66,7 @@ public final class TimelineFragment extends Fragment {
                 if (request.isCanceled() || binding == null) return;
                 ApiResponse<List<DetailApi.Group>> reply = response.body();
                 if (reply != null && reply.isSuccess()) {
+                    preview = false;
                     render(reply.data == null ? Collections.emptyList() : reply.data);
                     return;
                 }
@@ -77,7 +78,8 @@ public final class TimelineFragment extends Fragment {
                 if (request.isCanceled() || binding == null) return;
                 boolean offline = failure instanceof ConnectException || failure instanceof SocketTimeoutException
                         || failure instanceof NoRouteToHostException || failure instanceof UnknownHostException;
-                if (BuildConfig.DEBUG && offline) {
+                if (BuildConfig.DEBUG && offline
+                        && SessionManager.EMULATOR_SERVER.equals(SessionManager.get(requireContext()).serverUrl())) {
                     preview = true;
                     render(previewGroups());
                     toast("本地预览模式 · 仅展示示例事件");

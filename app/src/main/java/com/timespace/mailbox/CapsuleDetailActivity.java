@@ -76,6 +76,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     private SessionManager session;
     private SharedPreferences replyDrafts;
     private final ExecutorService images = Executors.newSingleThreadExecutor();
+    private final ExecutorService cache = Executors.newSingleThreadExecutor();
     private final ReplyAdapter replyAdapter = new ReplyAdapter();
 
     private long capsuleId;
@@ -83,6 +84,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     private boolean justUnlocked;
     private boolean animationPlayed;
     private boolean preview;
+    private boolean offlineCache;
     private boolean sending;
     private boolean destroying;
     private Long compareFileId;
@@ -127,8 +129,11 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
         binding.back.setOnClickListener(v -> finish());
         binding.retry.setOnClickListener(v -> load());
         binding.replyInput.setFilters(new InputFilter[]{replyLimit()});
-        binding.pickCompare.setOnClickListener(v -> pickCompare.launch(new PickVisualMediaRequest.Builder()
-                .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build()));
+        binding.pickCompare.setOnClickListener(v -> {
+            if (readOnly()) return;
+            pickCompare.launch(new PickVisualMediaRequest.Builder()
+                    .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+        });
         binding.removeCompare.setOnClickListener(v -> clearCompare());
         binding.sendReply.setOnClickListener(v -> sendReply());
         binding.nextStage.setOnClickListener(v -> openNextStage());
@@ -165,6 +170,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     }
 
     private void load() {
+        offlineCache = false;
         binding.loading.setVisibility(View.VISIBLE);
         binding.error.setVisibility(View.GONE);
         binding.sealedPanel.setVisibility(View.GONE);
@@ -189,6 +195,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
                     }
                 }
                 if (reply != null && reply.isSuccess() && reply.data != null) {
+                    cacheDetail(reply.data);
                     render(reply.data);
                     return;
                 }
@@ -204,7 +211,47 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
                 if (call.isCanceled()) return;
                 boolean offline = failure instanceof ConnectException || failure instanceof SocketTimeoutException
                         || failure instanceof NoRouteToHostException || failure instanceof UnknownHostException;
-                if (BuildConfig.DEBUG && offline && SessionManager.EMULATOR_SERVER.equals(session.serverUrl())) {
+                if (offline) {
+                    handleOffline();
+                    return;
+                }
+                binding.loading.setVisibility(View.GONE);
+                binding.error.setVisibility(View.VISIBLE);
+                binding.errorMessage.setText("读取失败，请检查服务日志或响应格式");
+            }
+        });
+    }
+
+    /** 断网降级：读取 C 的 Room 隔离缓存（serverUrl + userId），只读不写；无缓存时才回退本地示例预览。 */
+    private void handleOffline() {
+        String server = session.serverUrl();
+        long userId = session.userId();
+        cache.execute(() -> {
+            CapsuleEntity entity = null;
+            List<CapsuleReplyEntity> replyEntities = Collections.emptyList();
+            try {
+                if (userId != 0) {
+                    entity = CapsuleCacheReader.loadCapsule(this, server, userId, capsuleId);
+                    if (entity != null) {
+                        List<CapsuleReplyEntity> loaded = CapsuleCacheReader.loadReplies(this, server, userId, capsuleId);
+                        if (loaded != null) replyEntities = loaded;
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                entity = null;
+            }
+            final CapsuleEntity cached = entity;
+            final List<CapsuleReplyEntity> cachedReplies = replyEntities;
+            runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing() || binding == null) return;
+                if (cached != null) {
+                    offlineCache = true;
+                    justUnlocked = false;
+                    render(fromCache(cached, cachedReplies));
+                    toast("离线模式 · 已读取本地缓存，写操作已禁用");
+                    return;
+                }
+                if (BuildConfig.DEBUG && SessionManager.EMULATOR_SERVER.equals(server)) {
                     preview = true;
                     render(previewDetail());
                     toast("本地预览模式 · 写操作已禁用");
@@ -212,11 +259,98 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
                 }
                 binding.loading.setVisibility(View.GONE);
                 binding.error.setVisibility(View.VISIBLE);
-                binding.errorMessage.setText(offline
-                        ? "无法连接 " + session.serverUrl() + "，请确认服务已启动"
-                        : "读取失败，请检查服务日志或响应格式");
+                binding.errorMessage.setText("无法连接 " + server + "，且暂无本地缓存");
+            });
+        });
+    }
+
+    private static DetailApi.Detail fromCache(CapsuleEntity entity, List<CapsuleReplyEntity> rows) {
+        DetailApi.Detail data = new DetailApi.Detail();
+        data.id = entity.id;
+        data.title = entity.title;
+        data.moodTag = entity.moodTag;
+        data.themeStyle = entity.themeStyle;
+        data.unlockType = entity.unlockType;
+        data.status = entity.status;
+        data.canOpen = entity.canOpen;
+        data.replyCount = entity.replyCount;
+        data.unlockTime = entity.unlockTime;
+        data.createdAt = entity.createdAt;
+        List<DetailApi.Reply> replies = new ArrayList<>();
+        if (entity.status == 1) {
+            // 仅已开启胶囊允许读取正文与图片，严格防剧透
+            data.content = entity.content;
+            data.imageFileId = entity.imageFileId;
+            for (CapsuleReplyEntity row : rows) {
+                DetailApi.Reply reply = new DetailApi.Reply();
+                reply.id = row.id;
+                reply.replyContent = row.replyContent;
+                reply.createdAt = row.createdAt;
+                reply.compareImageFileId = row.compareImageFileId;
+                replies.add(reply);
+            }
+        }
+        data.replies = replies;
+        return data;
+    }
+
+    /** 在线加载成功后同步详情与回信到 Room，供断网降级读取。 */
+    private void cacheDetail(DetailApi.Detail data) {
+        if (data == null || preview || offlineCache) return;
+        String server = session.serverUrl();
+        long userId = session.userId();
+        if (userId == 0) return;
+        List<CapsuleReplyEntity> replyEntities = new ArrayList<>();
+        if (data.status == 1 && data.replies != null) {
+            for (DetailApi.Reply r : data.replies) {
+                replyEntities.add(CapsuleCacheWriter.fromReply(server, userId, capsuleId, r));
+            }
+        }
+        CapsuleEntity entity = toCacheEntity(server, userId, data);
+        cache.execute(() -> {
+            try {
+                CapsuleDao dao = AppDatabase.get(this).capsuleDao();
+                dao.upsertCapsules(Collections.singletonList(entity));
+                if (!replyEntities.isEmpty()) dao.upsertReplies(replyEntities);
+            } catch (RuntimeException ignored) {
             }
         });
+    }
+
+    private void cacheReply(DetailApi.Reply created) {
+        if (created == null || preview || offlineCache) return;
+        String server = session.serverUrl();
+        long userId = session.userId();
+        if (userId == 0) return;
+        CapsuleReplyEntity entity = CapsuleCacheWriter.fromReply(server, userId, capsuleId, created);
+        cache.execute(() -> {
+            try {
+                AppDatabase.get(this).capsuleDao().upsertReplies(Collections.singletonList(entity));
+            } catch (RuntimeException ignored) {
+            }
+        });
+    }
+
+    private static CapsuleEntity toCacheEntity(String server, long userId, DetailApi.Detail d) {
+        CapsuleEntity e = new CapsuleEntity();
+        e.serverUrl = server;
+        e.userId = userId;
+        e.id = d.id;
+        e.title = d.title;
+        e.moodTag = d.moodTag;
+        e.themeStyle = d.themeStyle;
+        e.createdAt = d.createdAt;
+        e.replyCount = d.replyCount;
+        e.status = d.status;
+        e.canOpen = d.canOpen;
+        e.unlockType = d.unlockType;
+        e.unlockTime = (d.status == 0 && d.unlockType == 4) ? null : d.unlockTime;
+        if (d.status == 1) {
+            e.content = d.content;
+            e.imageFileId = d.imageFileId;
+        }
+        e.syncedAt = System.currentTimeMillis();
+        return e;
     }
 
     private void render(DetailApi.Detail data) {
@@ -277,8 +411,12 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
         applyWriteGuard();
     }
 
+    private boolean readOnly() {
+        return preview || offlineCache;
+    }
+
     private void applyWriteGuard() {
-        boolean writable = !preview;
+        boolean writable = !readOnly();
         binding.replyBox.setVisibility(writable ? View.VISIBLE : View.GONE);
         binding.nextStage.setEnabled(writable);
         binding.destroy.setEnabled(writable);
@@ -352,7 +490,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     }
 
     private void sendReply() {
-        if (sending || preview) return;
+        if (sending || readOnly()) return;
         String content = binding.replyInput.getText().toString().trim();
         if (content.isEmpty()) {
             binding.replyField.setError("请输入回信内容");
@@ -398,6 +536,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
                         String right = b.createdAt == null ? "" : b.createdAt;
                         return left.compareTo(right);
                     });
+                    cacheReply(created);
                     replyAdapter.submit(list);
                     binding.replyEmpty.setVisibility(View.GONE);
                     binding.replyInput.setText(null);
@@ -472,7 +611,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     }
 
     private void uploadCompare() {
-        if (compareFile == null || preview) return;
+        if (compareFile == null || readOnly()) return;
         RequestBody body = RequestBody.create(compareFile, MediaType.get("image/jpeg"));
         uploadCall = composeApi.upload(MultipartBody.Part.createFormData("file", "compare.jpg", body));
         uploadCall.enqueue(new Callback<>() {
@@ -511,8 +650,8 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     }
 
     private void openNextStage() {
-        if (preview || detail == null) {
-            toast("预览模式仅供查看样式");
+        if (readOnly() || detail == null) {
+            toast("当前为只读模式，仅供查看");
             return;
         }
         Intent intent = new Intent(this, ComposeActivity.class)
@@ -522,7 +661,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     }
 
     private void confirmDestroy() {
-        if (preview || detail == null || destroying) return;
+        if (readOnly() || detail == null || destroying) return;
         new MaterialAlertDialogBuilder(this)
                 .setTitle("确认销毁这枚时空胶囊？")
                 .setMessage("销毁后，原信、附件图片及所有回信记录将被永久清除且无法恢复。")
@@ -542,6 +681,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
                 if (call.isCanceled()) return;
                 ApiResponse<JsonObject> reply = response.body();
                 if (reply != null && (reply.isSuccess() || reply.code == 4040)) {
+                    CapsuleCacheCleaner.clear(CapsuleDetailActivity.this, session.serverUrl(), session.userId(), capsuleId);
                     setResult(RESULT_OK);
                     toast("胶囊已销毁");
                     finish();
@@ -623,6 +763,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
         if (destroyCall != null) destroyCall.cancel();
         if (uploadCall != null) uploadCall.cancel();
         images.shutdownNow();
+        cache.shutdownNow();
         if (compareFile != null) compareFile.delete();
         super.onDestroy();
     }
