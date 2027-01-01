@@ -7,7 +7,7 @@
         android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingTop="16dp"
         android:paddingBottom="8dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="成长时光轴" android:textSize="20sp" android:textColor="@color/primary_text"/>
+            android:text="成长时光轴" android:fontFamily="serif" android:letterSpacing="0.025" android:textSize="20sp" android:textColor="@color/primary_text"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="4dp" android:text="只有已经开启的胶囊，才会留下时间的痕迹"
             android:textSize="13sp" android:textColor="@color/muted"/>
@@ -26,8 +26,7 @@
             android:layout_gravity="center" android:orientation="vertical" android:gravity="center"
             android:layout_marginHorizontal="24dp" android:padding="24dp" android:background="@drawable/frosted_card"
             android:visibility="gone">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="☆" android:textSize="44sp" android:textColor="@color/gold"/>
+            <ImageView android:layout_width="84dp" android:layout_height="48dp" android:importantForAccessibility="no" android:src="@drawable/postmark"/>
             <TextView android:id="@+id/empty_message" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="12dp" android:gravity="center" android:textSize="15sp"
                 android:textColor="@color/secondary_text"

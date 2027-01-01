@@ -50,6 +50,8 @@ public final class LoginActivity extends AppCompatActivity {
         registering = value;
         binding.submit.setText(value ? "注册并登录" : "登录");
         binding.passwordField.setHelperText(value ? "6~20 位字符" : null);
+        binding.passwordConfirmField.setVisibility(value ? android.view.View.VISIBLE : android.view.View.GONE);
+        if (!value) binding.passwordConfirm.setText("");
         showHint(null);
     }
 
@@ -69,6 +71,13 @@ public final class LoginActivity extends AppCompatActivity {
             showHint("密码长度需为 6~20 个字符");
             return;
         }
+        String confirm = text(binding.passwordConfirm);
+        if (registering && !password.equals(confirm)) {
+            binding.passwordConfirmField.setError("两次输入的密码不一致");
+            binding.passwordConfirm.requestFocus();
+            return;
+        }
+        binding.passwordConfirmField.setError(null);
         showHint(null);
         setBusy(true);
         AuthApi.Credentials body = new AuthApi.Credentials(username, password);
@@ -107,6 +116,7 @@ public final class LoginActivity extends AppCompatActivity {
         binding.submit.setEnabled(!busy);
         binding.username.setEnabled(!busy);
         binding.password.setEnabled(!busy);
+        binding.passwordConfirm.setEnabled(!busy);
         binding.submit.setText(busy ? "请稍候…" : (registering ? "注册并登录" : "登录"));
     }
 

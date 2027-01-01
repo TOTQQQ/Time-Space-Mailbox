@@ -157,7 +157,7 @@ public class CapsuleService {
             throw new BizException(4001, "心情标签长度不能超过 20 个字符");
         }
         int themeStyle = req.getThemeStyle() == null ? 1 : req.getThemeStyle();
-        if (themeStyle < 1 || themeStyle > 3) {
+        if (themeStyle < 1 || themeStyle > 81) {
             throw new BizException(4001, "信封样式不合法");
         }
         Integer unlockType = req.getUnlockType();
@@ -258,6 +258,11 @@ public class CapsuleService {
         capsule.setTargetLat(targetLat);
         capsule.setTargetLng(targetLng);
         capsule.setLocationName(locationName);
+        if (targetLat != null && req.getLocationAddress() != null) {
+            String address = req.getLocationAddress().trim();
+            if (address.length() > 512) throw new BizException(4001, "地点地址过长");
+            capsule.setLocationAddress(address);
+        }
         capsule.setUnlockRadius(radius);
         capsule.setHasLeftSinceCreate(hasLeft);
         capsule.setStatus(0);
@@ -566,6 +571,7 @@ public class CapsuleService {
         d.setTargetLat(opened ? c.getTargetLat() : null);
         d.setTargetLng(opened ? c.getTargetLng() : null);
         d.setLocationName(c.getLocationName());
+        d.setLocationAddress(c.getLocationAddress());
         d.setUnlockRadius(c.getUnlockRadius());
         d.setCurrentDistance(ev.getCurrentDistance());
         d.setHasLeftSinceCreate(ev.isHasLeftSinceCreate());

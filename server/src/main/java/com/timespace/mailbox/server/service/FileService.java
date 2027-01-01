@@ -122,6 +122,23 @@ public class FileService {
     }
 
     /**
+     * 头像上传：复用胶囊配图的类型/大小校验与私有存储逻辑。
+     * 头像不绑定胶囊，但落库后直接标记为已绑定，避免被 TEMP 定时清理误删；
+     * 读取仍走 GET /api/files/{fileId}（仅本人可读）。
+     */
+    public Map<String, Object> uploadAvatar(long userId, MultipartFile file) {
+        Map<String, Object> data = upload(userId, file);
+        Object fileId = data.get("fileId");
+        if (fileId instanceof Long id) {
+            mediaFileMapper.update(null, new LambdaUpdateWrapper<MediaFile>()
+                    .eq(MediaFile::getId, id)
+                    .eq(MediaFile::getUserId, userId)
+                    .set(MediaFile::getBindStatus, 1));
+        }
+        return data;
+    }
+
+    /**
      * 鉴权下载：Token（拦截器已校验）→ 文件归属 → 胶囊状态。
      * - 文件不存在或已被清理 → 4040；
      * - 跨账号访问 → 4030；

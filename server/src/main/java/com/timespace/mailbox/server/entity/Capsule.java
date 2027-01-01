@@ -45,6 +45,7 @@ public class Capsule {
     private Double targetLng;
 
     private String locationName;
+    private String locationAddress;
 
     private Integer unlockRadius;
 

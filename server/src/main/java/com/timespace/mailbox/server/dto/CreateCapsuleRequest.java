@@ -24,6 +24,7 @@ public class CreateCapsuleRequest extends LocationPayload {
     private Double targetLat;
     private Double targetLng;
     private String locationName;
+    private String locationAddress;
     private Integer unlockRadius;
     /** 随机盲盒必填：RANDOM_30_DAYS / RANDOM_180_DAYS / RANDOM_365_DAYS / RANDOM_BIRTHDAY */
     private String randomRangeType;

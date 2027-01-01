@@ -16,10 +16,19 @@
 
         <meta-data
             android:name="com.amap.api.v2.apikey"
-            android:value="b0aa48f43ecb7daf624c2462803a4635" />
+            android:value="${amapAndroidKey}" />
 
+        <service android:name="com.amap.api.location.APSService" android:exported="false"/>
         <activity android:name=".ComposeActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <!-- 个人中心二级页面 -->
+        <activity android:name=".ProfileEditActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <activity android:name=".AvatarCropActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <activity android:name=".ChangePasswordActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"/>
+        <activity android:name=".AboutActivity" android:exported="false"/>
         <activity android:name=".CapsuleDetailActivity" android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"/>
         <!-- 成员 C：高德地图选点页 -->

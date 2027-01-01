@@ -84,6 +84,7 @@ public final class HomeViewModel extends AndroidViewModel {
     private static CapsuleApi.Summary sample(String title, int status, boolean ready, int type) {
         CapsuleApi.Summary capsule = new CapsuleApi.Summary();
         capsule.title = title;
+        capsule.themeStyle = status == 1 ? 8 : type == 4 ? 4 : type == 2 ? 7 : 6;
         capsule.status = status;
         capsule.canOpen = ready;
         capsule.unlockType = type;

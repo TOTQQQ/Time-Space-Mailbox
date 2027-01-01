@@ -40,8 +40,9 @@
                 <LinearLayout android:id="@+id/sealed_panel" android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:padding="24dp" android:background="@drawable/frosted_card"
                     android:visibility="gone">
+                    <ImageView android:id="@+id/capsule_art" android:layout_width="match_parent" android:layout_height="100dp" android:scaleType="fitCenter" />
                     <TextView android:id="@+id/sealed_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:textSize="22sp" android:textColor="@color/primary_text"/>
+                        android:fontFamily="serif" android:letterSpacing="0.025" android:textSize="22sp" android:textColor="@color/primary_text"/>
                     <TextView android:id="@+id/sealed_mood" android:layout_width="wrap_content" android:layout_height="wrap_content"
                         android:layout_marginTop="8dp" android:textSize="13sp" android:textColor="@color/aqua"/>
                     <TextView android:id="@+id/sealed_conditions" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -57,8 +58,9 @@
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="vertical" android:padding="20dp" android:background="@drawable/frosted_card">
-                        <TextView android:id="@+id/detail_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-                            android:textSize="22sp" android:textColor="@color/primary_text"/>
+                        <ImageView android:id="@+id/letter_art" android:layout_width="match_parent" android:layout_height="100dp" android:scaleType="fitCenter" />
+                    <TextView android:id="@+id/detail_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:fontFamily="serif" android:letterSpacing="0.025" android:textSize="22sp" android:textColor="@color/primary_text"/>
                         <TextView android:id="@+id/detail_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
                             android:layout_marginTop="8dp" android:textSize="13sp" android:textColor="@color/muted"
                             android:lineSpacingExtra="4dp"/>
@@ -125,24 +127,13 @@
         </ScrollView>
 
         <FrameLayout android:id="@+id/unwrap_overlay" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:background="@color/night" android:visibility="gone">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_gravity="center" android:orientation="vertical" android:gravity="center">
-                <FrameLayout android:layout_width="300dp" android:layout_height="300dp">
-                    <com.airbnb.lottie.LottieAnimationView android:id="@+id/unwrap_lottie"
-                        android:layout_width="match_parent" android:layout_height="match_parent"
-                        app:lottie_fileName="unwrap_envelope.json" app:lottie_autoPlay="false"
-                        app:lottie_loop="false"/>
-                    <View android:id="@+id/seal" android:layout_width="96dp" android:layout_height="96dp"
-                        android:layout_gravity="center" android:background="@drawable/bg_seal" android:visibility="gone"/>
-                </FrameLayout>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" android:textSize="18sp" android:textColor="@color/gold"
-                    android:text="正在拆封来自过去的信…"/>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" android:textSize="13sp" android:textColor="@color/muted"
-                    android:text="这一刻，只属于你和过去的自己"/>
-            </LinearLayout>
+            android:background="@color/night" android:clickable="true" android:visibility="gone">
+            <View android:id="@+id/paper" android:layout_width="148dp" android:layout_height="104dp"
+                android:layout_gravity="center" android:background="#F3DBBB"/>
+            <ImageView android:id="@+id/envelope" android:layout_width="220dp" android:layout_height="160dp"
+                android:layout_gravity="center" android:scaleType="fitCenter"/>
+            <TextView android:id="@+id/motion_label" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:translationY="112dp" android:textColor="@color/gold" android:textSize="18sp"/>
         </FrameLayout>
 
         <ProgressBar android:id="@+id/progress" android:layout_width="wrap_content" android:layout_height="wrap_content"

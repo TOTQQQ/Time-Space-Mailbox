@@ -7,7 +7,8 @@ import com.google.gson.JsonParseException;
 
 final class ComposeDraftManager {
     static final class Draft {
-        String title = "", content = "", mood = "期许", locationName;
+        String title = "", content = "", mood = "期许", locationName, locationAddress;
+        boolean customMood;
         int type = 1, radius = 300, style = 1;
         long time;
         Double lat, lng;

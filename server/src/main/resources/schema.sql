@@ -8,7 +8,14 @@ CREATE TABLE IF NOT EXISTS users (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     username VARCHAR(50) NOT NULL UNIQUE COMMENT '用户名',
     password_hash VARCHAR(100) NOT NULL COMMENT 'BCrypt加密密码',
+    nickname VARCHAR(32) NULL COMMENT '昵称（可选，为空时客户端回落到username展示）',
+    signature VARCHAR(120) NULL COMMENT '个性签名（最多50字）',
     birthday DATE NULL COMMENT '用户生日（用于生日盲盒）',
+    avatar_file_id BIGINT NULL COMMENT '头像 media_files.id（仅本人可读）',
+    default_capsule_skin INT NOT NULL DEFAULT 1 COMMENT '默认胶囊皮肤 1-81',
+    default_letter_skin INT NOT NULL DEFAULT 1 COMMENT '默认信纸皮肤 1-81',
+    animation_enabled TINYINT NOT NULL DEFAULT 1 COMMENT '是否开启动效: 0否 1是',
+    remind_enabled TINYINT NOT NULL DEFAULT 1 COMMENT '是否开启提醒: 0否 1是',
     is_demo_account TINYINT NOT NULL DEFAULT 0 COMMENT '是否专用演示账号: 0否 1是',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -36,12 +43,13 @@ CREATE TABLE IF NOT EXISTS capsules (
     content TEXT NOT NULL COMMENT '信件正文（未解锁前接口严禁返回）',
     image_file_id BIGINT NULL COMMENT '关联media_files.id（未解锁前严禁返回）',
     mood_tag VARCHAR(20) NOT NULL DEFAULT '期许' COMMENT '心情标签',
-    theme_style TINYINT NOT NULL DEFAULT 1 COMMENT '信封样式: 1星空 2极光 3手账',
+    theme_style TINYINT NOT NULL DEFAULT 1 COMMENT '信物组合 1-81：九款胶囊和信封，1-9 为同款组合',
     unlock_type TINYINT NOT NULL COMMENT '1-固定时间 2-指定地点 3-时间+地点 4-随机盲盒',
     random_range_type VARCHAR(30) NULL COMMENT 'RANDOM_30_DAYS/RANDOM_180_DAYS/RANDOM_365_DAYS/RANDOM_BIRTHDAY',
     unlock_time DATETIME NULL COMMENT '目标解锁时间（盲盒未解锁前接口严禁返回）',
     target_lat DOUBLE NULL COMMENT '目标纬度(GCJ-02)',
     target_lng DOUBLE NULL COMMENT '目标经度(GCJ-02)',
+    location_address VARCHAR(512) NULL,
     location_name VARCHAR(120) NULL COMMENT '目标地点名称',
     unlock_radius INT NOT NULL DEFAULT 300 COMMENT '解锁半径: 100/300/500米',
     has_left_since_create TINYINT NOT NULL DEFAULT 1 COMMENT '创建时在范围内置0，离开一次置1',
@@ -76,3 +84,8 @@ CREATE TABLE IF NOT EXISTS demo_sessions (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_demo_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @address_ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'capsules' AND column_name = 'location_address'), 'SELECT 1', 'ALTER TABLE capsules ADD COLUMN location_address VARCHAR(512) NULL');
+PREPARE address_stmt FROM @address_ddl;
+EXECUTE address_stmt;
+DEALLOCATE PREPARE address_stmt;

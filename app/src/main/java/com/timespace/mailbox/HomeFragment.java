@@ -157,7 +157,7 @@ public final class HomeFragment extends Fragment implements CapsuleAdapter.Liste
         HomeViewModel.HomeData data = state.data;
         binding.stats.setText("封印中 " + data.sealed + " 枚   /   已开启 " + data.unlocked + " 枚");
         binding.readyBanner.setVisibility(data.ready > 0 ? View.VISIBLE : View.GONE);
-        binding.readyBanner.setText("✨ 你有 " + data.ready + " 封信件已满足开启条件，点击查看");
+        binding.readyBanner.setText("你有 " + data.ready + " 封信件已满足开启条件，点击查看");
         adapter.display(data.records, data.hasLocation);
         if (data.records.isEmpty()) {
             binding.empty.setVisibility(View.VISIBLE);

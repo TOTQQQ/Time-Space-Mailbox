@@ -1,43 +1,160 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/night_sky" android:padding="16dp">
-<TextView android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="@color/primary_text" android:paddingVertical="8dp"/><TextView android:id="@+id/parent" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="@color/primary_text" android:paddingVertical="8dp"/>
-<ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-<LinearLayout android:id="@+id/step_one" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><com.google.android.material.textfield.TextInputLayout android:id="@+id/title_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="胶囊标题" app:counterEnabled="true" app:counterMaxLength="30">
-<com.google.android.material.textfield.TextInputEditText android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textCapSentences" android:minLines="1"/>
-</com.google.android.material.textfield.TextInputLayout><com.google.android.material.textfield.TextInputLayout android:id="@+id/body_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="胶囊正文" app:counterEnabled="true" app:counterMaxLength="5000">
-<com.google.android.material.textfield.TextInputEditText android:id="@+id/body" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textMultiLine|textCapSentences" android:minLines="5"/>
-</com.google.android.material.textfield.TextInputLayout><com.google.android.material.chip.ChipGroup android:id="@+id/mood" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true">
-<com.google.android.material.chip.Chip android:id="@+id/hope" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="期许" />
-<com.google.android.material.chip.Chip android:id="@+id/joy" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="快乐" />
-<com.google.android.material.chip.Chip android:id="@+id/lost" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="迷茫" />
-<com.google.android.material.chip.Chip android:id="@+id/firm" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="坚定" />
-<com.google.android.material.chip.Chip android:id="@+id/secret" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="秘密" />
-</com.google.android.material.chip.ChipGroup><FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-<ImageView android:id="@+id/photo" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxHeight="220dp" android:adjustViewBounds="true" android:scaleType="fitCenter" android:contentDescription="信件配图" android:visibility="gone"/>
-<com.google.android.material.button.MaterialButton android:id="@+id/retry_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone" android:text="上传失败，点击重试" app:backgroundTint="@color/danger" android:textColor="@color/night"/>
-</FrameLayout><TextView android:id="@+id/upload_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="@color/primary_text" android:paddingVertical="8dp"/><com.google.android.material.button.MaterialButton android:id="@+id/pick" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="选择图片"/><com.google.android.material.button.MaterialButton android:id="@+id/camera" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="拍照"/><com.google.android.material.button.MaterialButton android:id="@+id/remove" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="移除图片"/></LinearLayout>
-<LinearLayout android:id="@+id/step_two" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><RadioGroup android:id="@+id/types" android:layout_width="match_parent" android:layout_height="wrap_content" >
-<RadioButton android:id="@+id/fixed" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="固定时间" />
-<RadioButton android:id="@+id/place" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="指定地点" />
-<RadioButton android:id="@+id/both" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="时间 + 地点" />
-<RadioButton android:id="@+id/blind" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="随机盲盒" />
-</RadioGroup><com.google.android.material.button.MaterialButton android:id="@+id/time" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="选择开启时间"/><LinearLayout android:id="@+id/location" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><com.google.android.material.button.MaterialButton android:id="@+id/map" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="去地图选点"/><RadioGroup android:id="@+id/radii" android:layout_width="match_parent" android:layout_height="wrap_content" >
-<RadioButton android:id="@+id/r100" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="100 米" />
-<RadioButton android:id="@+id/r300" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="300 米" />
-<RadioButton android:id="@+id/r500" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="500 米" />
-</RadioGroup></LinearLayout><RadioGroup android:id="@+id/ranges" android:layout_width="match_parent" android:layout_height="wrap_content" >
-<RadioButton android:id="@+id/d30" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="未来 30 天" />
-<RadioButton android:id="@+id/d180" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="未来半年" />
-<RadioButton android:id="@+id/d365" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="未来一年" />
-<RadioButton android:id="@+id/birthday" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="生日" />
-</RadioGroup></LinearLayout>
-<LinearLayout android:id="@+id/step_three" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"><RadioGroup android:id="@+id/styles" android:layout_width="match_parent" android:layout_height="wrap_content" >
-<RadioButton android:id="@+id/stars" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="深空星辰" />
-<RadioButton android:id="@+id/aurora" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="极光幻夜" />
-<RadioButton android:id="@+id/golden" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="暖金手账" />
-</RadioGroup><TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="16dp" android:textColor="@color/primary_text" android:background="@drawable/frosted_card"/></LinearLayout>
-</LinearLayout></ScrollView>
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-<com.google.android.material.button.MaterialButton android:id="@+id/previous" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="返回" />
-<com.google.android.material.button.MaterialButton android:id="@+id/next" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:text="下一步" />
-</LinearLayout></LinearLayout>
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/night_sky_deep" android:fitsSystemWindows="true" android:paddingStart="20dp" android:paddingEnd="20dp">
+
+    <!-- 封存确认页顶部导航（仅第三步显示） -->
+    <LinearLayout android:id="@+id/seal_header" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="6dp" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageButton android:id="@+id/back" android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp" android:src="@drawable/ic_back" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="返回"/>
+            <TextView android:id="@+id/seal_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="封存记忆" android:textColor="@color/primary_text" android:fontFamily="serif" android:letterSpacing="0.08" android:textSize="20sp"/>
+            <TextView android:id="@+id/seal_count" android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="end" android:text="3/3" android:textColor="@color/gold" android:textSize="13sp"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/step_bar" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+            <View android:id="@+id/seg_one" android:layout_width="0dp" android:layout_weight="1" android:layout_height="3dp" android:background="@drawable/bg_step_active"/>
+            <View android:id="@+id/seg_two" android:layout_width="0dp" android:layout_weight="1" android:layout_height="3dp" android:layout_marginStart="6dp" android:background="@drawable/bg_step_active"/>
+            <View android:id="@+id/seg_three" android:layout_width="0dp" android:layout_weight="1" android:layout_height="3dp" android:layout_marginStart="6dp" android:background="@drawable/bg_step_active"/>
+        </LinearLayout>
+        <TextView android:id="@+id/seal_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="确认这份记忆，交给未来的自己" android:textColor="@color/secondary_text" android:textSize="13sp"/>
+    </LinearLayout>
+
+    <TextView android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="@color/primary_text" android:fontFamily="serif" android:textSize="20sp" android:letterSpacing="0.06" android:paddingTop="10dp" android:paddingBottom="6dp"/>
+    <TextView android:id="@+id/parent" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="@color/secondary_text" android:textSize="13sp" android:paddingBottom="6dp"/>
+
+    <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="8dp">
+
+            <LinearLayout android:id="@+id/step_one" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/title_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="胶囊标题" app:counterEnabled="true" app:counterMaxLength="30">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textCapSentences" android:minLines="1"/>
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/body_field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="胶囊正文" app:counterEnabled="true" app:counterMaxLength="5000">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/body" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textMultiLine|textCapSentences" android:minLines="5" android:maxHeight="220dp" android:scrollbars="vertical" android:isScrollContainer="true" android:gravity="top|start" android:overScrollMode="ifContentScrolls"/>
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.chip.ChipGroup android:id="@+id/mood" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:singleSelection="true" app:selectionRequired="true">
+                    <com.google.android.material.chip.Chip android:checkable="true" app:checkedIconVisible="true" android:id="@+id/hope" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="44dp" android:text="期许" />
+                    <com.google.android.material.chip.Chip android:checkable="true" app:checkedIconVisible="true" android:id="@+id/joy" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="44dp" android:text="快乐" />
+                    <com.google.android.material.chip.Chip android:checkable="true" app:checkedIconVisible="true" android:id="@+id/lost" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="44dp" android:text="迷茫" />
+                    <com.google.android.material.chip.Chip android:checkable="true" app:checkedIconVisible="true" android:id="@+id/firm" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="44dp" android:text="坚定" />
+                    <com.google.android.material.chip.Chip android:checkable="true" app:checkedIconVisible="true" android:id="@+id/secret" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="44dp" android:text="秘密" />
+                    <com.google.android.material.chip.Chip android:id="@+id/customMood" android:checkable="true" app:checkedIconVisible="true" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="44dp" android:text="自定义心情" />
+                </com.google.android.material.chip.ChipGroup>
+                <EditText android:id="@+id/customMoodText" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="输入自定义心情（最多 20 字）" android:inputType="text" android:maxLength="20" android:visibility="gone" />
+                <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+                    <ImageView android:id="@+id/photo" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxHeight="220dp" android:adjustViewBounds="true" android:scaleType="fitCenter" android:contentDescription="信件配图" android:visibility="gone"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/retry_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="center" android:visibility="gone" android:text="上传失败，点击重试" app:backgroundTint="@color/danger" android:textColor="@color/night"/>
+                    <Button android:id="@+id/remove" android:layout_width="48dp" android:layout_height="48dp"
+                        android:layout_gravity="top|end" android:layout_margin="4dp" android:padding="0dp"
+                        android:backgroundTint="@color/card" android:textColor="@color/primary_text" android:fontFamily="serif" android:letterSpacing="0.025" android:textSize="24sp"
+                        android:text="×" android:contentDescription="删除配图" android:visibility="gone" />
+                </FrameLayout>
+                <TextView android:id="@+id/upload_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textColor="@color/secondary_text" android:textSize="13sp" android:paddingVertical="8dp"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/pick" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="选择图片"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/camera" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="拍照"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/step_two" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <RadioGroup android:id="@+id/types" android:layout_width="match_parent" android:layout_height="wrap_content" >
+                    <RadioButton android:id="@+id/fixed" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="固定时间" />
+                    <RadioButton android:id="@+id/place" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="指定地点" />
+                    <RadioButton android:id="@+id/both" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="时间 + 地点" />
+                    <RadioButton android:id="@+id/blind" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="随机盲盒" />
+                </RadioGroup>
+                <LinearLayout android:id="@+id/time" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/frosted_card" android:padding="12dp" android:layout_marginTop="12dp">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="开启时间" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/primary_text" android:paddingVertical="6dp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+                            <NumberPicker android:id="@+id/pick_year" android:layout_width="match_parent" android:layout_height="132dp" android:descendantFocusability="blocksDescendants"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="年" android:textColor="@color/muted" android:textSize="12sp"/>
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+                            <NumberPicker android:id="@+id/pick_month" android:layout_width="match_parent" android:layout_height="132dp" android:descendantFocusability="blocksDescendants"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="月" android:textColor="@color/muted" android:textSize="12sp"/>
+                        </LinearLayout>
+                        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
+                            <NumberPicker android:id="@+id/pick_day" android:layout_width="match_parent" android:layout_height="132dp" android:descendantFocusability="blocksDescendants"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="日" android:textColor="@color/muted" android:textSize="12sp"/>
+                        </LinearLayout>
+                    </LinearLayout>
+                    <TimePicker android:id="@+id/open_clock" android:layout_width="match_parent" android:layout_height="wrap_content" android:timePickerMode="spinner" android:descendantFocusability="blocksDescendants" />
+                </LinearLayout>
+                <LinearLayout android:background="@drawable/frosted_card" android:padding="12dp" android:layout_marginTop="12dp" android:id="@+id/location" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="开启地点" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/primary_text" android:paddingVertical="6dp" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/map" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="去地图选点"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="进入所选地点周围多远时可以开启？" android:textSize="14sp" android:textColor="@color/secondary_text" android:paddingVertical="6dp" />
+                    <RadioGroup android:orientation="horizontal" android:id="@+id/radii" android:layout_width="match_parent" android:layout_height="wrap_content" >
+                        <RadioButton android:id="@+id/r100" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:text="100 米" />
+                        <RadioButton android:id="@+id/r300" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:text="300 米" />
+                        <RadioButton android:id="@+id/r500" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="48dp" android:text="500 米" />
+                    </RadioGroup>
+                </LinearLayout>
+                <RadioGroup android:id="@+id/ranges" android:layout_width="match_parent" android:layout_height="wrap_content" >
+                    <RadioButton android:id="@+id/d30" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="未来 30 天" />
+                    <RadioButton android:id="@+id/d180" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="未来半年" />
+                    <RadioButton android:id="@+id/d365" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="未来一年" />
+                    <RadioButton android:id="@+id/birthday" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="生日" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/step_three" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+                <!-- 胶囊 / 信封双列预览 -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+                    <LinearLayout android:id="@+id/capsule_card" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center_horizontal" android:background="@drawable/bg_preview_card" android:paddingTop="12dp" android:paddingBottom="12dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:clickable="true" android:focusable="true">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="胶囊样式" android:textColor="@color/muted" android:textSize="11sp" android:letterSpacing="0.12"/>
+                        <ImageView android:id="@+id/capsule_art" android:layout_width="match_parent" android:layout_height="96dp" android:layout_marginTop="8dp" android:scaleType="fitCenter" android:contentDescription="胶囊样式预览"/>
+                        <TextView android:id="@+id/capsule_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="@color/gold" android:textSize="13sp" android:letterSpacing="0.04"/>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/letter_card" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical" android:gravity="center_horizontal" android:background="@drawable/bg_preview_card" android:paddingTop="12dp" android:paddingBottom="12dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:clickable="true" android:focusable="true">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="信封样式" android:textColor="@color/muted" android:textSize="11sp" android:letterSpacing="0.12"/>
+                        <ImageView android:id="@+id/letter_art" android:layout_width="match_parent" android:layout_height="96dp" android:layout_marginTop="8dp" android:scaleType="fitCenter" android:contentDescription="信封样式预览"/>
+                        <TextView android:id="@+id/letter_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="@color/gold" android:textSize="13sp" android:letterSpacing="0.04"/>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 记忆预览 -->
+                <LinearLayout android:id="@+id/memory_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="16dp" android:background="@drawable/bg_memory_card" android:padding="16dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_memory" android:contentDescription="记忆预览"/>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="记忆预览" android:textColor="@color/gold" android:textSize="12sp" android:letterSpacing="0.14"/>
+                    </LinearLayout>
+                    <TextView android:id="@+id/memory_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/primary_text" android:textSize="20sp" android:textStyle="bold" android:lineSpacingExtra="2dp"/>
+                    <TextView android:id="@+id/memory_mood" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/bg_mood_tag" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="3dp" android:paddingBottom="3dp" android:textColor="@color/gold" android:textSize="11sp"/>
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:background="#1FFFFFFF"/>
+                    <TextView android:id="@+id/memory_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/secondary_text" android:textSize="15sp" android:lineSpacingExtra="7dp" android:maxLines="9" android:ellipsize="end"/>
+                    <TextView android:id="@+id/memory_expand" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="展开全文" android:textColor="@color/gold" android:textSize="12sp" android:paddingVertical="4dp" android:visibility="gone"/>
+                </LinearLayout>
+
+                <!-- 开启条件 -->
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="开启条件" android:textColor="@color/muted" android:textSize="12sp" android:letterSpacing="0.14"/>
+                <LinearLayout android:id="@+id/condition_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="8dp" android:background="@drawable/bg_condition_card">
+                    <LinearLayout android:id="@+id/cond_time_block" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:padding="14dp">
+                        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_clock" android:contentDescription="开启时间"/>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="开启时间" android:textColor="@color/muted" android:textSize="11sp"/>
+                            <TextView android:id="@+id/cond_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="@color/primary_text" android:textSize="15sp"/>
+                        </LinearLayout>
+                    </LinearLayout>
+                    <View android:id="@+id/cond_divider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="46dp" android:layout_marginEnd="14dp" android:background="#26FFFFFF"/>
+                    <LinearLayout android:id="@+id/cond_place_block" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:padding="14dp">
+                        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_pin" android:contentDescription="开启地点"/>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="开启地点" android:textColor="@color/muted" android:textSize="11sp"/>
+                            <TextView android:id="@+id/cond_place" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="@color/primary_text" android:textSize="15sp"/>
+                            <TextView android:id="@+id/cond_radius" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="@color/muted" android:textSize="12sp"/>
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView android:id="@+id/seal_footnote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:layout_marginBottom="6dp" android:gravity="center" android:text="封存后内容不可修改 · 待开启条件满足时自动开启" android:textColor="@color/muted" android:textSize="12sp" android:lineSpacingExtra="4dp"/>
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout android:id="@+id/actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="12dp" android:paddingBottom="10dp">
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/previous" style="@style/ComposeGhostButton" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="返回"/>
+        <LinearLayout android:id="@+id/next" android:layout_width="0dp" android:layout_height="52dp" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center" android:background="@drawable/bg_btn_gold" android:clickable="true" android:focusable="true">
+            <ImageView android:id="@+id/next_icon" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="8dp" android:src="@drawable/ic_seal" android:visibility="gone" android:contentDescription="封存"/>
+            <TextView android:id="@+id/next_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="下一步" android:textColor="@color/night" android:textSize="16sp" android:fontFamily="sans-serif-medium" android:letterSpacing="0.06" android:textAllCaps="false"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -19,6 +19,8 @@ interface CapsuleApi {
         boolean canOpen;
         int unlockType;
         String unlockTime;
+        String locationName;
+        Integer unlockRadius;
         Double currentDistance;
         boolean ready() { return status == 0 && canOpen; }
     }

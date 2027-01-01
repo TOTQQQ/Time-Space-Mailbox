@@ -1,8 +1,6 @@
 package com.timespace.mailbox;
 
 import android.Manifest;
-import android.app.DatePickerDialog;
-import android.app.TimePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -46,6 +44,7 @@ public final class ComposeActivity extends AppCompatActivity {
     public static final String PARENT_TITLE = "parentTitle";
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter HUMAN_TIME = DateTimeFormatter.ofPattern("uuuu年M月d日 HH:mm");
     private static final String[] RANGES = {"RANDOM_30_DAYS", "RANDOM_180_DAYS", "RANDOM_365_DAYS", "RANDOM_BIRTHDAY"};
     private static final String[] RANGE_LABELS = {"未来 30 天", "未来半年", "未来一年", "生日"};
     private static final String[] MOODS = {"期许", "快乐", "迷茫", "坚定", "秘密"};
@@ -60,7 +59,7 @@ public final class ComposeActivity extends AppCompatActivity {
     private long user, parent;
     private int step = 1;
     private int imageGeneration;
-    private boolean uploading, imageFailed, submitting, sealed, restoring;
+    private boolean uploading, imageFailed, submitting, sealed, restoring, expanded;
     private File cameraFile, compressed;
     private Uri source;
     private Long fileId;
@@ -94,11 +93,20 @@ public final class ComposeActivity extends AppCompatActivity {
                 draft.lat = lat;
                 draft.lng = lng;
                 draft.locationName = name;
+                draft.locationAddress = data.getStringExtra(MapPickerActivity.EXTRA_ADDRESS);
+                int selectedRadius = data.getIntExtra(MapPickerActivity.EXTRA_RADIUS, draft.radius);
+                ui.radii.check(selectedRadius == 100 ? R.id.r100 : selectedRadius == 500 ? R.id.r500 : R.id.r300);
                 render();
             });
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (SessionManager.get(this).token().trim().isEmpty()) {
+            toast("请先登录，再写胶囊和上传配图");
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         ui = ActivityComposeBinding.inflate(getLayoutInflater());
         setContentView(ui.getRoot());
         session = SessionManager.get(this);
@@ -118,6 +126,8 @@ public final class ComposeActivity extends AppCompatActivity {
         api = RetrofitClient.get(this).create(ComposeApi.class);
         ui.title.setFilters(new InputFilter[]{limit(ui.titleField, 30)});
         ui.body.setFilters(new InputFilter[]{limit(ui.bodyField, 5000)});
+        ui.mood.setOnCheckedStateChangeListener((group, ids) ->
+                show(ui.customMoodText, ids.contains(R.id.customMood)));
         ui.types.setOnCheckedChangeListener((group, id) -> {
             draft.type = id == R.id.place ? 2 : id == R.id.both ? 3 : id == R.id.blind ? 4 : 1;
             if (!restoring) render();
@@ -130,14 +140,23 @@ public final class ComposeActivity extends AppCompatActivity {
                 birthdayRequired();
             }
         });
-        ui.styles.setOnCheckedChangeListener((group, id) -> {
-            draft.style = id == R.id.aurora ? 2 : id == R.id.golden ? 3 : 1;
-            if (!restoring) render();
+        ui.capsuleCard.setOnClickListener(v -> chooseSkin(false));
+        ui.letterCard.setOnClickListener(v -> chooseSkin(true));
+        ui.back.setOnClickListener(v -> goBack());
+        ui.memoryExpand.setOnClickListener(v -> {
+            expanded = !expanded;
+            render();
         });
-        ui.time.setOnClickListener(v -> chooseTime());
         ui.map.setOnClickListener(v -> {
             try {
-                map.launch(new Intent().setClassName(this, getPackageName() + ".MapPickerActivity"));
+                Intent pickerIntent = new Intent(this, MapPickerActivity.class)
+                        .putExtra(MapPickerActivity.EXTRA_RADIUS, draft.radius);
+                if (draft.lat != null && draft.lng != null) {
+                    pickerIntent.putExtra(MapPickerActivity.EXTRA_LAT, draft.lat.doubleValue());
+                    pickerIntent.putExtra(MapPickerActivity.EXTRA_LNG, draft.lng.doubleValue());
+                    pickerIntent.putExtra(MapPickerActivity.EXTRA_NAME, draft.locationName);
+                }
+                map.launch(pickerIntent);
             } catch (ActivityNotFoundException ignored) {
                 toast("地图选点页面待接入");
             }
@@ -158,6 +177,9 @@ public final class ComposeActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() { goBack(); }
         });
+        if (state != null && state.getString("cameraName") != null) {
+            cameraFile = new File(new File(getCacheDir(), "compose_photos"), state.getString("cameraName"));
+        }
         if (state != null && state.getString("draft") != null) {
             draft = new Gson().fromJson(state.getString("draft"), ComposeDraftManager.Draft.class);
             step = state.getInt("step", 1);
@@ -165,6 +187,12 @@ public final class ComposeActivity extends AppCompatActivity {
         }
         ComposeDraftManager.Draft saved = state == null ? drafts.load() : null;
         if (saved != null && parent > 0) draft = saved;
+        if (state == null) {
+            // 新建胶囊时套用「我的」里设置的默认皮肤；创建过程中仍可临时更换。
+            ProfileStore preferences = ProfileStore.get(this);
+            draft.style = MailSkin.pair(MailSkin.capsule(preferences.capsuleSkin()),
+                    MailSkin.letter(preferences.letterSkin()));
+        }
         bindDraft();
         if (saved != null && parent == 0) {
             new MaterialAlertDialogBuilder(this).setTitle("检测到上次未封存的草稿，是否继续编辑？")
@@ -188,14 +216,17 @@ public final class ComposeActivity extends AppCompatActivity {
 
     private void bindDraft() {
         restoring = true;
+        bindTime();
         ui.title.setText(draft.title);
         ui.body.setText(draft.content);
         int[] moods = {R.id.hope, R.id.joy, R.id.lost, R.id.firm, R.id.secret};
-        ui.mood.check(moods[Math.max(0, java.util.Arrays.asList(MOODS).indexOf(draft.mood))]);
+        int moodIndex = java.util.Arrays.asList(MOODS).indexOf(draft.mood);
+        boolean custom = draft.customMood || moodIndex < 0;
+        ui.customMoodText.setText(custom ? draft.mood : "");
+        ui.mood.check(custom ? R.id.customMood : moods[moodIndex]);
         ui.types.check(new int[]{R.id.fixed, R.id.place, R.id.both, R.id.blind}[draft.type - 1]);
         ui.radii.check(draft.radius == 100 ? R.id.r100 : draft.radius == 500 ? R.id.r500 : R.id.r300);
         ui.ranges.check(new int[]{R.id.d30, R.id.d180, R.id.d365, R.id.birthday}[rangeIndex()]);
-        ui.styles.check(new int[]{R.id.stars, R.id.aurora, R.id.golden}[draft.style - 1]);
         restoring = false;
         render();
     }
@@ -204,7 +235,8 @@ public final class ComposeActivity extends AppCompatActivity {
         draft.title = ui.title.getText().toString();
         draft.content = ui.body.getText().toString();
         int mood = ui.mood.getCheckedChipId();
-        draft.mood = mood == R.id.joy ? MOODS[1] : mood == R.id.lost ? MOODS[2]
+        draft.customMood = mood == R.id.customMood;
+        draft.mood = draft.customMood ? ui.customMoodText.getText().toString().trim() : mood == R.id.joy ? MOODS[1] : mood == R.id.lost ? MOODS[2]
                                                    : mood == R.id.firm ? MOODS[3] : mood == R.id.secret ? MOODS[4] : MOODS[0];
     }
 
@@ -216,18 +248,40 @@ public final class ComposeActivity extends AppCompatActivity {
         return text == null || text.codePoints().allMatch(code -> Character.isWhitespace(code) || Character.isSpaceChar(code));
     }
 
+    private void chooseSkin(boolean envelope) {
+        int capsule = MailSkin.capsule(draft.style);
+        int letter = MailSkin.letter(draft.style);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(envelope ? "选择信封" : "选择胶囊")
+                .setSingleChoiceItems(MailSkin.NAMES, envelope ? letter : capsule, (dialog, index) -> {
+                    draft.style = envelope ? MailSkin.pair(capsule, index) : MailSkin.pair(index, letter);
+                    render();
+                    android.view.View art = envelope ? ui.letterArt : ui.capsuleArt;
+                    art.setAlpha(0.55f);
+                    art.animate().alpha(1f).setDuration(180).start();
+                    dialog.dismiss();
+                }).show();
+    }
+
     private void render() {
+        ui.capsuleName.setText(MailSkin.NAMES[MailSkin.capsule(draft.style)]);
+        ui.letterName.setText(MailSkin.NAMES[MailSkin.letter(draft.style)]);
+        MailSkin.show(ui.capsuleArt, draft.style, false);
+        MailSkin.show(ui.letterArt, draft.style, true);
         ui.heading.setText(new String[]{"1 / 3  记录此刻", "2 / 3  约定重逢", "3 / 3  封存记忆"}[step - 1]);
+        show(ui.heading, step != 3);
+        show(ui.sealHeader, step == 3);
         show(ui.stepOne, step == 1);
         show(ui.stepTwo, step == 2);
         show(ui.stepThree, step == 3);
         show(ui.time, timed());
         show(ui.location, located());
         show(ui.ranges, draft.type == 4);
-        ui.time.setText(draft.time == 0 ? "选择开启时间" : date(draft.time));
-        ui.map.setText(draft.locationName == null ? "去地图选点" : "重新选点 · " + draft.locationName);
-        ui.next.setText(submitting ? "正在封存…" : step == 3 ? "封存" : "下一步");
-        ui.next.setEnabled(!submitting && !uploading && !imageFailed);
+        ui.map.setText(draft.locationName == null ? "去地图选点" : "重新选点 · " + draft.locationName + (blank(draft.locationAddress) ? "" : "\n" + draft.locationAddress));
+        boolean sealing = step == 3;
+        ui.previous.setText(sealing ? "上一步" : "返回");
+        ui.nextLabel.setText(submitting ? "正在封存…" : sealing ? "确认封存" : "下一步");
+        setActionEnabled(!submitting && !uploading && !imageFailed);
         ui.previous.setEnabled(!submitting);
         ui.pick.setEnabled(!uploading);
         ui.camera.setEnabled(!uploading);
@@ -236,32 +290,98 @@ public final class ComposeActivity extends AppCompatActivity {
         show(ui.retryImage, imageFailed);
         show(ui.uploadStatus, uploading || fileId != null);
         ui.uploadStatus.setText(uploading ? "正在压缩并上传图片…" : "图片已上传");
-        if (step == 3) {
-            String conditions = draft.type == 4 ? "时光盲盒 · " + RANGE_LABELS[rangeIndex()]
-                    : (timed() ? "开启时间 " + date(draft.time) : "")
-                      + (located() ? (timed() ? "\n" : "") + draft.locationName + " · " + draft.radius + " 米" : "");
-            ui.summary.setText(draft.title + "\n" + draft.mood + " · "
-                    + new String[]{"深空星辰", "极光幻夜", "暖金手账"}[draft.style - 1]
-                    + "\n\n" + draft.content + "\n\n" + conditions);
-            ui.summary.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    getColor(draft.style == 2 ? R.color.stroke : draft.style == 3 ? R.color.dusk : R.color.card)));
+        applyActionLayout(sealing);
+        if (sealing) bindSealSummary();
+    }
+
+    /** 第三步「上一步：确认封存」按 3:7 分配，前两步保持等宽。 */
+    private void applyActionLayout(boolean sealing) {
+        android.widget.LinearLayout.LayoutParams left =
+                (android.widget.LinearLayout.LayoutParams) ui.previous.getLayoutParams();
+        android.widget.LinearLayout.LayoutParams right =
+                (android.widget.LinearLayout.LayoutParams) ui.next.getLayoutParams();
+        left.weight = sealing ? 0.3f : 1f;
+        right.weight = sealing ? 0.7f : 1f;
+        ui.previous.setLayoutParams(left);
+        ui.next.setLayoutParams(right);
+        show(ui.nextIcon, sealing);
+    }
+
+    private void setActionEnabled(boolean enabled) {
+        ui.next.setEnabled(enabled);
+        ui.next.setClickable(enabled);
+        ui.next.setAlpha(enabled ? 1f : 0.55f);
+    }
+
+    /** 封存确认页：样式名称、记忆预览、开启条件。 */
+    private void bindSealSummary() {
+        ui.memoryTitle.setText(blank(draft.title) ? "未命名记忆" : draft.title.trim());
+        ui.memoryMood.setText(blank(draft.mood) ? "心情" : draft.mood.trim());
+        String content = draft.content == null ? "" : draft.content.trim();
+        ui.memoryBody.setText(content.isEmpty() ? "（还没有写下正文）" : content);
+        ui.memoryBody.setMaxLines(expanded ? Integer.MAX_VALUE : 9);
+        ui.memoryBody.post(() -> {
+            boolean truncated = ui.memoryBody.getLayout() != null
+                    && ui.memoryBody.getLayout().getEllipsisCount(8) > 0;
+            show(ui.memoryExpand, truncated || expanded);
+            ui.memoryExpand.setText(expanded ? "收起" : "展开全文");
+        });
+
+        boolean blind = draft.type == 4;
+        boolean showTime = blind || timed();
+        boolean showPlace = located();
+        show(ui.condTimeBlock, showTime);
+        show(ui.condPlaceBlock, showPlace);
+        show(ui.condDivider, showTime && showPlace);
+        if (blind) ui.condTime.setText("时光盲盒 · " + RANGE_LABELS[rangeIndex()]);
+        else ui.condTime.setText(HUMAN_TIME.format(Instant.ofEpochMilli(draft.time).atZone(ZONE)));
+        if (showPlace) {
+            ui.condPlace.setText(blank(draft.locationName) ? "未选择地点" : draft.locationName);
+            ui.condRadius.setText(draft.radius + " 米以内");
         }
     }
 
     private static void show(View view, boolean visible) { view.setVisibility(visible ? View.VISIBLE : View.GONE); }
     private static String date(long time) { return TIME_FORMAT.format(Instant.ofEpochMilli(time).atZone(ZONE)); }
 
-    private void chooseTime() {
+    private void bindTime() {
         ZonedDateTime selected = draft.time == 0 ? ZonedDateTime.now(ZONE).plusDays(1)
                 : Instant.ofEpochMilli(draft.time).atZone(ZONE);
-        DatePickerDialog picker = new DatePickerDialog(this, (view, y, m, d) ->
-                new TimePickerDialog(this, (clock, h, minute) -> {
-                    long time = LocalDateTime.of(y, m + 1, d, h, minute).atZone(ZONE).toInstant().toEpochMilli();
-                    if (time < System.currentTimeMillis() + 300_000) toast("请选择至少 5 分钟后的时间");
-                    else { draft.time = time; render(); }
-                }, selected.getHour(), selected.getMinute(), true).show(),
-                selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth());
-        picker.show();
+        int thisYear = ZonedDateTime.now(ZONE).getYear();
+        ui.pickYear.setMinValue(thisYear);
+        ui.pickYear.setMaxValue(thisYear + 50);
+        ui.pickYear.setWrapSelectorWheel(false);
+        ui.pickMonth.setMinValue(1);
+        ui.pickMonth.setMaxValue(12);
+        ui.pickMonth.setWrapSelectorWheel(true);
+        ui.pickYear.setValue(selected.getYear());
+        ui.pickMonth.setValue(selected.getMonthValue());
+        ui.pickYear.setOnValueChangedListener((picker, oldValue, newValue) -> refreshDays(0));
+        ui.pickMonth.setOnValueChangedListener((picker, oldValue, newValue) -> refreshDays(0));
+        ui.pickDay.setOnValueChangedListener((picker, oldValue, newValue) -> readTime());
+        ui.openClock.setIs24HourView(true);
+        ui.openClock.setHour(selected.getHour());
+        ui.openClock.setMinute(selected.getMinute());
+        ui.openClock.setOnTimeChangedListener((picker, hour, minute) -> readTime());
+        refreshDays(selected.getDayOfMonth());
+    }
+
+    private void refreshDays(int preferDay) {
+        int max = java.time.YearMonth.of(ui.pickYear.getValue(), ui.pickMonth.getValue()).lengthOfMonth();
+        int day = preferDay > 0 ? preferDay : ui.pickDay.getValue();
+        ui.pickDay.setMinValue(1);
+        ui.pickDay.setMaxValue(max);
+        ui.pickDay.setWrapSelectorWheel(false);
+        ui.pickDay.setValue(Math.min(Math.max(1, day), max));
+        readTime();
+    }
+
+    private void readTime() {
+        int day = ui.pickDay.getValue();
+        if (day < 1) return;
+        draft.time = LocalDateTime.of(ui.pickYear.getValue(), ui.pickMonth.getValue(), day,
+                ui.openClock.getHour(), ui.openClock.getMinute())
+                .atZone(ZONE).toInstant().toEpochMilli();
     }
 
     private void birthdayRequired() {
@@ -299,6 +419,11 @@ public final class ComposeActivity extends AppCompatActivity {
         if (step == 1) {
             if (blank(draft.title)) ui.titleField.setError("请填写胶囊标题（1–30 字）");
             if (blank(draft.content)) ui.bodyField.setError("请写下想对未来说的话");
+            if (draft.customMood && blank(draft.mood)) {
+                ui.customMoodText.setError("请输入自定义心情");
+                ui.customMoodText.requestFocus();
+                return;
+            }
             if (blank(draft.title) || blank(draft.content)) return;
         } else if (!validateConditions()) {
             if (step == 3) changeStep(2);
@@ -318,7 +443,7 @@ public final class ComposeActivity extends AppCompatActivity {
     }
 
     private boolean hasContent() {
-        return !blank(draft.title) || !blank(draft.content) || source != null || fileId != null;
+        return draft.customMood || !blank(draft.title) || !blank(draft.content) || source != null || fileId != null;
     }
 
     private void goBack() {
@@ -403,6 +528,7 @@ public final class ComposeActivity extends AppCompatActivity {
                 if (reply == null || !reply.isSuccess() || reply.data == null || !reply.data.has("fileId")
                         || !reply.data.get("fileId").isJsonPrimitive()) {
                     imageError();
+                    toast(reply != null && reply.message != null ? reply.message : "上传失败（HTTP " + response.code() + "）");
                     return;
                 }
                 fileId = reply.data.get("fileId").getAsLong();
@@ -410,7 +536,10 @@ public final class ComposeActivity extends AppCompatActivity {
                 render();
             }
             @Override public void onFailure(Call<ApiResponse<JsonObject>> call, Throwable failure) {
-                if (!call.isCanceled() && call == uploadCall && !isFinishing()) imageError();
+                if (!call.isCanceled() && call == uploadCall && !isFinishing()) {
+                    imageError();
+                    toast("无法连接服务器，请检查网络后重试");
+                }
             }
         });
     }
@@ -433,9 +562,56 @@ public final class ComposeActivity extends AppCompatActivity {
     private void deleteCompressed() { if (compressed != null) { compressed.delete(); compressed = null; } }
     private void deleteCamera() { if (cameraFile != null) { cameraFile.delete(); cameraFile = null; } }
 
+    private LocationHelper sealLocator;
+    private final ActivityResultLauncher<String[]> sealPermissions = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    locateForSeal();
+                } else {
+                    locationFailed("请在系统设置中允许时空信箱使用精确位置，再重试封存。");
+                }
+            });
+
+    private void locationFailed(String reason) {
+        submitting = false;
+        render();
+        new MaterialAlertDialogBuilder(this).setTitle("未能获取封存位置").setMessage(reason)
+                .setNegativeButton("继续编辑", null)
+                .setPositiveButton("重试封存", (dialog, which) -> seal()).show();
+    }
+
+    private void locateForSeal() {
+        if (sealLocator != null) sealLocator.destroy();
+        sealLocator = new LocationHelper(this);
+        toast("正在定位，最多等待 30 秒");
+        sealLocator.requestForSeal(new LocationHelper.Callback() {
+            public void onSuccess(LocationPayload p) {
+                if (isFinishing() || isDestroyed()) return;
+                locationFix = new HomeViewModel.Fix(p.currentLat, p.currentLng, p.accuracy, p.locationTime);
+                if (!locationFix.valid()) { locationFailed("定位已过期，请重新获取当前位置。"); return; }
+                submitting = false;
+                seal();
+            }
+            public void onFail(String reason) {
+                if (!isFinishing() && !isDestroyed()) locationFailed(reason);
+            }
+        });
+    }
+
     private void seal() {
         if (submitting || sealed || uploading || imageFailed || !validateConditions()) return;
         if (!sameSession()) { toast("会话已变更，请重新进入写信"); return; }
+        if (located() && (locationFix == null || !locationFix.valid())) {
+            submitting = true;
+            render();
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                locateForSeal();
+            } else {
+                sealPermissions.launch(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.ACCESS_FINE_LOCATION});
+            }
+            return;
+        }
         JsonObject request = new JsonObject();
         if (parent > 0) request.addProperty(PARENT_ID, parent);
         request.addProperty("title", draft.title.trim());
@@ -449,6 +625,7 @@ public final class ComposeActivity extends AppCompatActivity {
             request.addProperty("targetLat", draft.lat);
             request.addProperty("targetLng", draft.lng);
             request.addProperty("locationName", draft.locationName);
+            request.addProperty("locationAddress", draft.locationAddress);
             request.addProperty("unlockRadius", draft.radius);
         }
         if (draft.type == 4) request.addProperty("randomRangeType", draft.range);
@@ -458,7 +635,7 @@ public final class ComposeActivity extends AppCompatActivity {
             draft.requestId = UUID.randomUUID().toString();
         }
         request.addProperty("clientRequestId", draft.requestId);
-        if (locationFix != null && locationFix.valid()) {
+        if (locationFix != null && (located() || locationFix.valid())) {
             request.addProperty("currentLat", locationFix.lat);
             request.addProperty("currentLng", locationFix.lng);
             request.addProperty("accuracy", locationFix.accuracy);
@@ -491,7 +668,15 @@ public final class ComposeActivity extends AppCompatActivity {
                                 .setMessage("封存成功！你当前正处于目标地点范围内，请后续在范围外打开一次本应用，再次回到此处即可激活开启资格")
                                 .setPositiveButton("知道了", (dialog, which) -> finish())
                                 .setOnCancelListener(dialog -> finish()).show();
-                    } else { toast("封存成功"); finish(); }
+                    } else {
+                        toast("封存成功");
+                        if (ProfileStore.get(ComposeActivity.this).animationEnabled()) {
+                            ui.capsuleArt.animate().scaleX(0.90f).scaleY(0.90f)
+                                    .alpha(0.6f).setDuration(180).withEndAction(ComposeActivity.this::finish).start();
+                        } else {
+                            finish();
+                        }
+                    }
                 } else failed(reply == null ? null : reply.message);
             }
             @Override public void onFailure(Call<ApiResponse<JsonElement>> call, Throwable failure) {
@@ -513,17 +698,19 @@ public final class ComposeActivity extends AppCompatActivity {
         capture();
         state.putString("draft", new Gson().toJson(draft));
         state.putInt("step", step);
+        if (cameraFile != null) state.putString("cameraName", cameraFile.getName());
         if (fileId != null) state.putLong("fileId", fileId);
         super.onSaveInstanceState(state);
     }
 
     @Override protected void onDestroy() {
+        if (sealLocator != null) sealLocator.destroy();
         ++imageGeneration;
         if (uploadCall != null) uploadCall.cancel();
         if (sealCall != null) sealCall.cancel();
         images.shutdownNow();
         deleteCompressed();
-        deleteCamera();
+        if (isFinishing()) deleteCamera();
         super.onDestroy();
     }
 }

@@ -1,9 +1,15 @@
 plugins { id 'com.android.application' }
+def localConfig = new Properties()
+def configFile = rootProject.file('local.properties')
+if (configFile.exists()) configFile.withInputStream { localConfig.load(it) }
+def amapKey = providers.environmentVariable('AMAP_ANDROID_KEY').getOrElse(localConfig.getProperty('AMAP_ANDROID_KEY', ''))
 android {
     namespace 'com.timespace.mailbox'
     compileSdk 36
     defaultConfig {
         applicationId 'com.timespace.mailbox'
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        manifestPlaceholders = [amapAndroidKey: amapKey]
         minSdk 26
         targetSdk 34
         versionCode 1
@@ -36,5 +42,5 @@ dependencies {
     implementation 'com.airbnb.android:lottie:6.6.0'
 
     // 高德 3D地图 + 定位 + 搜索
-    implementation 'com.amap.api:3dmap-location-search:latest.integration'
+    implementation 'com.amap.api:3dmap-location-search:11.3.300_loc11.3.300_sea9.8.1'
 }

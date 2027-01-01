@@ -34,7 +34,9 @@ public final class MainActivity extends AppCompatActivity {
             int id = item.getItemId();
             Fragment page = id == R.id.profile ? new ProfileFragment()
                     : id == R.id.timeline ? new TimelineFragment() : new HomeFragment();
-            getSupportFragmentManager().beginTransaction().replace(R.id.content, page).commit();
+            getSupportFragmentManager().beginTransaction()
+                    .setTransition(androidx.fragment.app.FragmentTransaction.TRANSIT_FRAGMENT_FADE)
+                    .replace(R.id.content, page).commit();
             return true;
         });
         if (state == null) binding.navigation.setSelectedItemId(

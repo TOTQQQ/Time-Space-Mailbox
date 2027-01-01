@@ -22,6 +22,7 @@ public class CapsuleDetail {
     private Double targetLat;
     private Double targetLng;
     private String locationName;
+    private String locationAddress;
     private Integer unlockRadius;
     private Long currentDistance;
     private Boolean hasLeftSinceCreate;

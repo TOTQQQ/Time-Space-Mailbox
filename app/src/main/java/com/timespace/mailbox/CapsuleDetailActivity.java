@@ -355,6 +355,8 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
 
     private void render(DetailApi.Detail data) {
         detail = data;
+        MailSkin.show(binding.capsuleArt, data.themeStyle, false);
+        MailSkin.show(binding.letterArt, data.themeStyle, true);
         binding.loading.setVisibility(View.GONE);
         binding.error.setVisibility(View.GONE);
         boolean opened = data.status == 1;
@@ -367,7 +369,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
             return;
         }
         renderOpened(data);
-        if (justUnlocked && !animationPlayed) {
+        if (justUnlocked && !animationPlayed && ProfileStore.get(this).animationEnabled()) {
             animationPlayed = true;
             playUnwrapAnimation();
         }
@@ -387,6 +389,7 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
             }
             if (data.unlockType == 2 || data.unlockType == 3) {
                 conditions.append("目标地点：").append(data.locationName == null ? "已隐藏" : data.locationName).append("\n");
+                if (data.locationAddress != null) conditions.append(data.locationAddress).append("\n");
             }
         }
         conditions.append("封存于 ").append(friendlyTime(data.createdAt));
@@ -396,9 +399,12 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
     private void renderOpened(DetailApi.Detail data) {
         binding.detailTitle.setText(data.title);
         String mood = data.moodTag == null ? "期许" : data.moodTag;
-        String theme = data.themeStyle == 2 ? "极光幻夜" : data.themeStyle == 3 ? "暖金手账" : "深空星辰";
+        String theme = MailSkin.label(data.themeStyle);
         binding.detailMeta.setText(mood + " · " + theme + "\n封存于 " + friendlyTime(data.createdAt)
                 + "\n开启于 " + friendlyTime(data.unlockedAt));
+        if (data.locationName != null) binding.detailMeta.append("\n" + data.locationName);
+        if (data.locationAddress != null) binding.detailMeta.append("\n" + data.locationAddress);
+        if (data.targetLat != null && data.targetLng != null) binding.detailMeta.append(String.format(java.util.Locale.ROOT, "\n%.6f, %.6f", data.targetLat, data.targetLng));
         binding.detailContent.setText(data.content == null ? "" : data.content);
         if (data.imageFileId != null) {
             binding.detailImage.setVisibility(View.VISIBLE);
@@ -423,70 +429,73 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
         if (writable) binding.destroy.setTextColor(getColor(R.color.danger));
     }
 
-    private static final String LOTTIE_UNWRAP = "unwrap_envelope.json";
-    private final Handler unwrapHandler = new Handler(Looper.getMainLooper());
-    private Runnable unwrapTimeout;
-    private boolean unwrapFinished;
+    private AnimatorSet mailMotion;
+
+    private ObjectAnimator move(View view, android.util.Property<View, Float> property,
+                                float from, float to, long duration) {
+        return ObjectAnimator.ofFloat(view, property, from, to).setDuration(duration);
+    }
 
     private void playUnwrapAnimation() {
-        unwrapFinished = false;
-        binding.scroll.setVisibility(View.GONE);
-        binding.openedPanel.setAlpha(0f);
-        binding.unwrapOverlay.setAlpha(1f);
-        binding.unwrapOverlay.setVisibility(View.VISIBLE);
+        playMailMotion(false, () -> {});
+    }
 
-        boolean lottieReady = false;
-        try {
-            binding.unwrapLottie.setVisibility(View.VISIBLE);
-            binding.seal.setVisibility(View.GONE);
-            binding.unwrapLottie.setAnimation(LOTTIE_UNWRAP);
-            lottieReady = true;
-        } catch (RuntimeException error) {
-            binding.unwrapLottie.setVisibility(View.GONE);
-            binding.seal.setVisibility(View.VISIBLE);
-        }
-
-        if (lottieReady) {
-            unwrapTimeout = () -> {
-                binding.unwrapLottie.cancelAnimation();
-                finishUnwrap();
-            };
-            unwrapHandler.postDelayed(unwrapTimeout, 2600);
-            binding.unwrapLottie.addAnimatorListener(new AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(Animator animation) {
-                    if (unwrapTimeout != null) unwrapHandler.removeCallbacks(unwrapTimeout);
-                    finishUnwrap();
-                }
-            });
-            binding.unwrapLottie.playAnimation();
+    private void playMailMotion(boolean outgoing, Runnable finished) {
+        View envelope = binding.envelope;
+        View paper = binding.paper;
+        View overlay = binding.unwrapOverlay;
+        float rise = 80 * getResources().getDisplayMetrics().density;
+        MailSkin.show(binding.envelope, detail.themeStyle, true);
+        binding.motionLabel.setText(outgoing ? "回信已寄出" : "正在拆封");
+        binding.motionLabel.setAlpha(outgoing ? 0f : 1f);
+        envelope.setAlpha(1f);
+        envelope.setTranslationY(0);
+        envelope.setRotationX(0);
+        paper.setScaleX(1f);
+        paper.setScaleY(1f);
+        paper.setAlpha(outgoing ? 1f : 0f);
+        paper.setTranslationY(outgoing ? -rise : 0);
+        overlay.setAlpha(outgoing ? 0f : 1f);
+        overlay.setVisibility(View.VISIBLE);
+        AnimatorSet motion = new AnimatorSet();
+        if (outgoing) {
+            Animator close = move(envelope, View.ROTATION_X, -24, 0, 180);
+            envelope.setRotationX(-24);
+            motion.playSequentially(move(overlay, View.ALPHA, 0, 1, 160),
+                    move(paper, View.SCALE_Y, 1, .48f, 260),
+                    move(paper, View.TRANSLATION_Y, -rise, 0, 330),
+                    close);
+            Animator fly = move(envelope, View.TRANSLATION_Y, 0, -rise, 460);
+            motion.play(fly).after(close);
+            motion.play(fly).with(move(envelope, View.ALPHA, 1, 0, 460))
+                    .with(move(binding.motionLabel, View.ALPHA, 0, 1, 260))
+                    .with(move(paper, View.ALPHA, 1, 0, 90));
+            motion.play(move(overlay, View.ALPHA, 1, 0, 280)).after(fly);
         } else {
-            playPropertyFallback();
+            Animator open = move(envelope, View.ROTATION_X, 0, -32, 240);
+            Animator extract = move(paper, View.TRANSLATION_Y, 0, -rise, 500);
+            motion.play(open).before(extract);
+            motion.play(extract).with(move(paper, View.ALPHA, 0, 1, 220));
+            Animator reveal = move(overlay, View.ALPHA, 1, 0, 390);
+            motion.play(reveal).after(extract);
+            motion.play(reveal).with(move(paper, View.SCALE_X, 1, 2, 390))
+                    .with(move(paper, View.SCALE_Y, 1, 2, 390));
+            binding.detailContent.setAlpha(0);
+            binding.replyBox.setAlpha(0);
+            Animator body = move(binding.detailContent, View.ALPHA, 0, 1, 280);
+            motion.play(body).with(reveal);
+            motion.play(move(binding.replyBox, View.ALPHA, 0, 1, 220)).after(body);
         }
-    }
-
-    /** Original property animation kept as fallback when Lottie assets are unavailable. */
-    private void playPropertyFallback() {
-        ObjectAnimator shake = ObjectAnimator.ofFloat(binding.seal, "rotation", 0f, -14f, 11f, -7f, 0f);
-        ObjectAnimator scaleX = ObjectAnimator.ofFloat(binding.seal, View.SCALE_X, 1f, 1.15f, 1f);
-        ObjectAnimator scaleY = ObjectAnimator.ofFloat(binding.seal, View.SCALE_Y, 1f, 1.15f, 1f);
-        ObjectAnimator fade = ObjectAnimator.ofFloat(binding.unwrapOverlay, View.ALPHA, 1f, 0f);
-        AnimatorSet set = new AnimatorSet();
-        set.play(shake).with(scaleX).with(scaleY).before(fade);
-        set.setDuration(700);
-        fade.setDuration(500);
-        set.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator animation) { finishUnwrap(); }
+        motion.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        motion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animator) {
+                overlay.setVisibility(View.GONE);
+                mailMotion = null;
+                finished.run();
+            }
         });
-        set.start();
-    }
-
-    private void finishUnwrap() {
-        if (unwrapFinished || binding == null || isFinishing() || isDestroyed()) return;
-        unwrapFinished = true;
-        binding.unwrapOverlay.setVisibility(View.GONE);
-        binding.unwrapOverlay.setAlpha(1f);
-        binding.scroll.setVisibility(View.VISIBLE);
-        binding.openedPanel.setAlpha(1f);
+        mailMotion = motion;
+        overlay.postOnAnimation(() -> { if (mailMotion == motion) motion.start(); });
     }
 
     private void sendReply() {
@@ -510,6 +519,10 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
         body.addProperty("replyContent", content);
         if (compareFileId != null) body.addProperty("compareImageFileId", compareFileId);
 
+        android.view.inputmethod.InputMethodManager keyboard =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(binding.replyInput.getWindowToken(), 0);
+        binding.replyInput.clearFocus();
         sending = true;
         binding.sendReply.setEnabled(false);
         binding.sendReply.setText("发送中…");
@@ -542,8 +555,13 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
                     binding.replyInput.setText(null);
                     replyDrafts.edit().remove(draftKey()).apply();
                     clearCompare();
-                    toast(duplicated ? "回信已发送，无需重复提交" : "回信已寄给过去");
-                    finishReply();
+                    setResult(RESULT_OK);
+                    if (ProfileStore.get(CapsuleDetailActivity.this).animationEnabled()) {
+                        playMailMotion(true, this::finishReply);
+                    } else {
+                        toast("回信已寄出");
+                        finishReply();
+                    }
                     return;
                 }
                 if (response.code() == 401 || (reply != null && reply.code == 4010)) {
@@ -756,8 +774,11 @@ public final class CapsuleDetailActivity extends AppCompatActivity {
 
     @Override protected void onDestroy() {
         ++imageGeneration;
-        if (unwrapTimeout != null) unwrapHandler.removeCallbacks(unwrapTimeout);
-        if (binding != null) binding.unwrapLottie.cancelAnimation();
+        if (mailMotion != null) {
+            mailMotion.removeAllListeners();
+            mailMotion.cancel();
+            mailMotion = null;
+        }
         if (detailCall != null) detailCall.cancel();
         if (replyCall != null) replyCall.cancel();
         if (destroyCall != null) destroyCall.cancel();

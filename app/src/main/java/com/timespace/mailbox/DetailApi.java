@@ -45,6 +45,8 @@ interface DetailApi {
         String unlockTime;
         @SerializedName(value = "locationName", alternate = "location_name")
         String locationName;
+        String locationAddress;
+        Double targetLat, targetLng;
         @SerializedName(value = "createdAt", alternate = "created_at")
         String createdAt;
         @SerializedName(value = "unlockedAt", alternate = "unlocked_at")

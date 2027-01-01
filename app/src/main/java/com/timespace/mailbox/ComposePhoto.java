@@ -58,7 +58,7 @@ final class ComposePhoto {
         }
     }
 
-    private static int rotation(ContentResolver resolver, Uri source) {
+    static int rotation(ContentResolver resolver, Uri source) {
         try (InputStream input = resolver.openInputStream(source)) {
             if (input == null) return 0;
             ExifInterface exif = new ExifInterface(input);
